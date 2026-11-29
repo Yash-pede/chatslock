@@ -36,11 +36,13 @@ export const listMessagesService = async ({
   conversationId,
   cursor,
   limit,
+  direction,
 }: {
   userId: UserId
   conversationId: ConversationId
   cursor?: string
   limit: number
+  direction?: "before" | "after"
 }): Promise<{ messages: Message[]; nextCursor?: string }> => {
   assertConversationMember(conversationId, userId)
 
@@ -48,12 +50,15 @@ export const listMessagesService = async ({
     conversationId,
     cursor,
     limit,
+    direction,
   })
 
-  const oldest = messages.at(-1)
+  // The last row is the pagination boundary for either direction: the oldest
+  // id for `before` (descending), the newest id for `after` (ascending).
+  const boundary = messages.at(-1)
   return {
     messages,
-    nextCursor: messages.length === limit && oldest ? oldest.messageId : undefined,
+    nextCursor: messages.length === limit && boundary ? boundary.messageId : undefined,
   }
 }
 

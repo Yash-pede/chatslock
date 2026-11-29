@@ -144,14 +144,21 @@ export const messagesDao = {
     conversationId: ConversationId
     limit: number
     cursor?: MessageId
+    direction?: "before" | "after"
   }): Promise<Message[]> => {
     const hasCursor = input.cursor !== undefined
+    // `after` walks forward in time (messageId > cursor, ascending); `before`
+    // keeps the original newest-first behaviour (messageId < cursor, descending).
+    const ascending = input.direction === "after"
+    const operator = ascending ? ">" : "<"
 
     const result = await AWSManager.dbClient.send(
       new QueryCommand({
         TableName: TABLE_NAME,
         IndexName: MESSAGE_ID_SEQUENCE_GSI,
-        KeyConditionExpression: hasCursor ? "#pk = :pk AND #messageId < :cursor" : "#pk = :pk",
+        KeyConditionExpression: hasCursor
+          ? `#pk = :pk AND #messageId ${operator} :cursor`
+          : "#pk = :pk",
         ExpressionAttributeNames: {
           "#pk": "PK",
           ...(hasCursor ? { "#messageId": "messageId" } : {}),
@@ -160,7 +167,7 @@ export const messagesDao = {
           ":pk": conversationPk(input.conversationId),
           ...(hasCursor ? { ":cursor": Number(input.cursor) } : {}),
         },
-        ScanIndexForward: false,
+        ScanIndexForward: ascending,
         Limit: input.limit,
       }),
     )

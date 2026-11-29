@@ -30,6 +30,7 @@ export type ListMessagesInput = {
   conversationId: string
   cursor?: string
   limit?: number
+  filter?: "before" | "after"
 }
 
 export type { MessagePage }

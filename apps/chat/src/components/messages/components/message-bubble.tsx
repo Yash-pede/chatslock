@@ -6,6 +6,7 @@ import { Ban, FileText, Pause, Play, WifiOff } from "lucide-react-native"
 import { ChatBubble, Spinner, Text, Waveform, cn, useThemeColors } from "@repo/ui"
 import { useRealtime } from "@/context/RealtimeContext"
 import { DownloadButton } from "./download-button"
+import { HighlightOverlay } from "./message-highlight"
 import { LinkifiedText } from "./linkified-text"
 import { MediaOfflinePlaceholder } from "./media-offline-placeholder"
 import { useReplyMessage } from "../hooks/use-reply-message"
@@ -150,6 +151,10 @@ export interface MessageBubbleProps {
   onSelect?: () => void
   /** Tap on the bubble; used to toggle selection. */
   onPress?: () => void
+  /** Tap on the reply quote; jumps the list to the quoted message. */
+  onReplyTap?: (uid: string) => void
+  /** Briefly tints the bubble background after a jump lands on it. */
+  highlighted?: boolean
 }
 
 /** Photo bubble that shows a loader until the image has loaded. */
@@ -257,6 +262,8 @@ export const MessageBubble = memo(function MessageBubble({
   onOpenMedia,
   onSelect,
   onPress,
+  onReplyTap,
+  highlighted = false,
 }: MessageBubbleProps) {
   const colors = useThemeColors()
   const { online } = useRealtime()
@@ -271,8 +278,15 @@ export const MessageBubble = memo(function MessageBubble({
   const reply = useReplyMessage(message.conversationId, message.replyTo)
   const replyBarColor = message.isMine ? colors.primaryForeground : colors.primary
   const replyQuote =
-    message.replyTo && (reply.preview || reply.unavailable) ? (
-      <View className="mb-1 flex-row items-center gap-1.5">
+    message.replyTo && (reply.loading || reply.preview || reply.unavailable) ? (
+      <Pressable
+        onPress={() => {
+          if (message.replyTo) onReplyTap?.(message.replyTo)
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Jump to replied message"
+        className="mb-1 flex-row items-center gap-1.5 active:opacity-70"
+      >
         <View
           className="w-0.5 self-stretch rounded-full"
           style={{ backgroundColor: replyBarColor }}
@@ -282,9 +296,9 @@ export const MessageBubble = memo(function MessageBubble({
           className="min-w-0 flex-1 text-xs leading-4"
           style={{ color: subtle }}
         >
-          {reply.unavailable ? "Preview unavailable" : reply.preview}
+          {reply.unavailable ? "Preview unavailable" : reply.loading ? "Loading…" : reply.preview}
         </Text>
-      </View>
+      </Pressable>
     ) : null
 
   const renderBubble = () => {
@@ -482,6 +496,19 @@ export const MessageBubble = memo(function MessageBubble({
 
   const bubble = renderBubble()
 
+  // The highlight hugs the bubble, not the row: a self-aligned container keeps
+  // the tint overlay inside the bubble's own bounds. The overlay is a separate
+  // view with an explicit backgroundColor, so no class merging can swallow it.
+  const highlightTint = message.isMine ? `${colors.primaryForeground}40` : `${colors.primary}30`
+  const highlightedBubble = highlighted ? (
+    <View className={message.isMine ? "self-end" : "self-start"}>
+      {bubble}
+      <HighlightOverlay active color={highlightTint} />
+    </View>
+  ) : (
+    bubble
+  )
+
   if (failed && onRetry) {
     return (
       <View className="items-end">
@@ -491,14 +518,14 @@ export const MessageBubble = memo(function MessageBubble({
           accessibilityLabel="Message not sent. Tap to retry."
           className="active:opacity-70"
         >
-          {bubble}
+          {highlightedBubble}
         </Pressable>
         <Text className="me-1 mt-0.5 text-[10px] text-destructive">Not sent · tap to retry</Text>
       </View>
     )
   }
 
-  if (!onSelect || failed) return <View>{bubble}</View>
+  if (!onSelect || failed) return <View>{highlightedBubble}</View>
 
   return (
     <View>
@@ -510,7 +537,7 @@ export const MessageBubble = memo(function MessageBubble({
         accessibilityLabel="Select message"
         className="active:opacity-90"
       >
-        {bubble}
+        {highlightedBubble}
       </Pressable>
     </View>
   )

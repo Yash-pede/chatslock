@@ -90,20 +90,23 @@ export const conversationsApi = {
   },
 
   /**
-   * `GET /api/conversations/messages?conversationId=&cursor=&limit=`.
+   * `GET /api/conversations/messages?conversationId=&cursor=&limit=&filter=`.
    * The composite id stays in the query string because `#` in a path breaks
-   * at the URL/proxy layer.
+   * at the URL/proxy layer. `filter=before` (default) pages older; `after`
+   * pages newer than the cursor.
    */
   getMessages: async (input: {
     conversationId: string
     cursor?: string
     limit?: number
+    filter?: "before" | "after"
   }): Promise<MessagePage> => {
     const { data } = await apiClient.get("/api/conversations/messages", {
       params: {
         conversationId: input.conversationId,
         ...(input.cursor ? { cursor: input.cursor } : {}),
         limit: input.limit ?? 25,
+        ...(input.filter ? { filter: input.filter } : {}),
       },
     })
     return unwrap<MessagePage>(data)

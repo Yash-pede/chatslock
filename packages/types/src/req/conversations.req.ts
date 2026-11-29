@@ -30,13 +30,15 @@ export type GetChatPageConversationInput = z.input<typeof getChatPageConversatio
  * `GET /api/conversations/messages?conversationId=...`. The composite id stays
  * in the query string because `#` cannot appear (encoded or not) in a path:
  * proxies may decode `%23` and the URL parser then treats the rest as a
- * fragment. Pages strictly older than `cursor`; the response carries the oldest
- * id on the page as `nextCursor`.
+ * fragment. `filter=before` (default) returns messages strictly older than
+ * `cursor`; `filter=after` returns messages strictly newer than `cursor`. The
+ * response carries the boundary id on the page as `nextCursor`.
  */
 export const getConversationMessagesSchema = baseSchema.extend({
   query: z.strictObject({
     conversationId: compositeConversationId,
     cursor: messageIdSchema.optional(),
+    filter: z.enum(["before", "after"]).optional().default("before"),
     limit: z.coerce
       .number()
       .int("Limit must be a whole number")

@@ -50,7 +50,7 @@ export function ConversationRow({ item, onPress, trailing }: ConversationRowProp
 
       <View className="flex-1 gap-1 border-b border-border/60 py-2.5">
         <View className="flex-row items-center gap-1">
-          <Text variant="large" numberOfLines={1} className="shrink">
+          <Text variant="large" numberOfLines={1} className="shrink leading-6">
             {name}
           </Text>
           {item.peer ? (
@@ -61,7 +61,7 @@ export function ConversationRow({ item, onPress, trailing }: ConversationRowProp
             <Text
               variant="small"
               numberOfLines={1}
-              className="shrink font-normal text-muted-foreground"
+              className="shrink font-normal leading-4 text-muted-foreground"
             >
               @{item.peer.username}
             </Text>

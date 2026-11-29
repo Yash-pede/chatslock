@@ -17,17 +17,19 @@ export function ConversationListHeader({
   avatar,
   reachedStart,
   loadingOlder,
+  jumpActive,
 }: {
   name: string
   avatar?: string
   reachedStart: boolean
   loadingOlder: boolean
+  jumpActive?: boolean
 }) {
   // Keep the paging row at a constant height. Inserting/removing the spinner
   // directly as the list header changes its height and shifts every message.
   // The beginning block only renders once a fetch has proven nothing older
-  // exists (`reachedStart`), so it can never flash during paging.
-  if (!reachedStart || loadingOlder) {
+  // exists (`reachedStart`) and we are not inside a reply jump window.
+  if (jumpActive || !reachedStart || loadingOlder) {
     return (
       <View className="h-11 items-center justify-center">
         {loadingOlder ? <Spinner size="sm" /> : null}

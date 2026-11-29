@@ -22,6 +22,8 @@ export interface ReplyMessageResult {
   preview: string | null
   /** The quoted message could not be found anywhere. */
   unavailable: boolean
+  /** True while the quoted message is being resolved (cache read or API). */
+  loading: boolean
 }
 
 /**
@@ -87,5 +89,6 @@ export function useReplyMessage(
   return {
     preview: current?.preview ?? null,
     unavailable: current?.unavailable ?? false,
+    loading: Boolean(replyTo) && current === null,
   }
 }

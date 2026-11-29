@@ -16,12 +16,26 @@ const OUTCOME_HAPTIC = {
   error: Haptics.NotificationFeedbackType.Error,
 } as const
 
-// Players are created once at module load so their sources have finished
-// loading by the time the first message arrives. A lazily created player
-// silently drops the first sound: play() before the source loads is a no-op.
+// Players are created once at module load so their sources are usually loaded
+// by the time the first message arrives.
 const players: Record<MessageFeedback, AudioPlayer> = {
   sent: createAudioPlayer(SOUND_SOURCE.sent),
   received: createAudioPlayer(SOUND_SOURCE.received),
+}
+
+// A play requested before the source finished loading is queued and started as
+// soon as the player reports loaded, so no message sound is silently dropped.
+const queuedPlays: Record<MessageFeedback, boolean> = { sent: false, received: false }
+
+for (const kind of Object.keys(players) as MessageFeedback[]) {
+  const player = players[kind]
+  player.addListener("playbackStatusUpdate", (status) => {
+    if (status.isLoaded && queuedPlays[kind]) {
+      queuedPlays[kind] = false
+      void player.seekTo(0).catch(() => undefined)
+      player.play()
+    }
+  })
 }
 
 // Feedback sounds must play even with the iOS silent switch on. The recorder
@@ -36,17 +50,21 @@ const ensureAudioMode = (): Promise<void> => {
 }
 
 /**
- * One-shot feedback for a delivered message: a success haptic plus the
- * sent/received sound. Each play seeks back to the start first, so a burst of
- * messages replays from the beginning instead of stacking or double-playing.
+ * One-shot feedback for a delivered message. Receiving vibrates and plays the
+ * received sound; sending (`vibrate = false`) only plays the sent sound.
+ * Each play seeks back to the start first, so a burst of messages replays
+ * from the beginning instead of stacking or double-playing.
  */
-export function playMessageFeedback(kind: MessageFeedback): void {
-  playMessageHaptic("success")
+export function playMessageFeedback(kind: MessageFeedback, vibrate = true): void {
+  if (vibrate) playMessageHaptic("success")
 
   void ensureAudioMode()
     .then(async () => {
       const player = players[kind]
-      if (!player.isLoaded) return
+      if (!player.isLoaded) {
+        queuedPlays[kind] = true
+        return
+      }
       await player.seekTo(0).catch(() => undefined)
       player.play()
     })

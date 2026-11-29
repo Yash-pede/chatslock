@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useFocusEffect } from "expo-router"
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, or, sql } from "drizzle-orm"
 import { useLiveQuery } from "drizzle-orm/expo-sqlite"
 import { File } from "expo-file-system"
 import {
@@ -50,6 +50,14 @@ export interface UseConversationMessagesResult {
   loadingOlder: boolean
   /** Reveals the next older page from the local cache. */
   loadOlder: () => void
+  /** Reveals the next newer page while in a reply jump window. */
+  loadNewer: () => void
+  /** Centers the conversation on a message (fetches ±25 around it). */
+  jumpToMessage: (uid: string) => Promise<boolean>
+  /** Leaves the reply jump window and returns to the newest message. */
+  exitJump: () => void
+  /** True while the render window is a fixed reply-jump range. */
+  jumpActive: boolean
   send: (text: string, replyTo?: string) => boolean
   sendMedia: (media: PickedMedia, replyTo?: string) => void
   sendAudio: (
@@ -66,6 +74,20 @@ export interface UseConversationMessagesResult {
 const PAGE_SIZE = 50
 
 const RENDER_STEP = 50
+
+/** Messages fetched on each side of a jump target when centering a reply. */
+const JUMP_RADIUS = 25
+
+/**
+ * True when `ids` is a gap-free run adjacent to `boundary` in `direction`
+ * (`after` → `boundary+1, +2, …`, `before` → `boundary-1, -2, …`). An internal
+ * hole (e.g. `-1, -2, -4`) is not contiguous and must be fetched instead.
+ */
+function isContiguousRun(ids: number[], boundary: number, direction: "before" | "after"): boolean {
+  if (ids.length === 0) return false
+  const delta = direction === "after" ? 1 : -1
+  return ids.every((id, index) => id === boundary + delta * (index + 1))
+}
 
 const DELIVERY_TIMEOUT_MS = 10_000
 
@@ -98,11 +120,26 @@ export function useConversationMessages(
   const { online, reconnectVersion } = useRealtime()
 
   const [fetchStatus, setFetchStatus] = useState<MessagesStatus>("loading")
+  /**
+   * Whether the first page fetch returned zero messages. `null` while that
+   * fetch is still in flight; `false` while the fetched rows have not yet been
+   * delivered by the live query (keeps the spinner on screen instead of
+   * flashing the empty greeting for a frame).
+   */
+  const [initialPageEmpty, setInitialPageEmpty] = useState<boolean | null>(null)
   const [loadingOlder, setLoadingOlder] = useState(false)
   /** Number of newest messages rendered; grows as older pages are revealed. */
   const [visibleCount, setVisibleCount] = useState(RENDER_STEP)
   /** True once a partial/empty fetch page proves the true start is fully cached. */
   const [reachedStart, setReachedStart] = useState(false)
+  /**
+   * When set, the render window is this fixed messageId range (a reply jump)
+   * instead of the newest-N suffix; older/newer are paged from either end.
+   */
+  const [jumpWindow, setJumpWindow] = useState<{ min: number; max: number } | null>(null)
+  /** No more older/newer messages exist from the current jump window. */
+  const jumpBeforeExhaustedRef = useRef(false)
+  const jumpAfterExhaustedRef = useRef(false)
 
   const cursorRef = useRef<string | undefined>(undefined)
   const loadingOlderRef = useRef(false)
@@ -139,32 +176,67 @@ export function useConversationMessages(
   )
   const peerUserId = getPeerUserId(conversationId, currentUserId)!
 
+  const jumpActive = jumpWindow !== null
+
   const { data: rows, error: liveError } = useLiveQuery(
-    db
-      .select()
-      .from(messagesTable)
-      .where(eq(messagesTable.conversationId, conversationId))
-      .orderBy(
-        sql`CASE WHEN ${messagesTable.messageId} GLOB '[0-9]*' THEN 0 ELSE 1 END DESC`,
-        sql`CAST(${messagesTable.messageId} AS INTEGER) DESC`,
-      )
-      .limit(visibleCount),
-    [conversationId, visibleCount],
+    jumpWindow
+      ? // Jump window: a fixed messageId range, ascending, optimistic rows last.
+        db
+          .select()
+          .from(messagesTable)
+          .where(
+            and(
+              eq(messagesTable.conversationId, conversationId),
+              or(
+                sql`${messagesTable.messageId} NOT GLOB '[0-9]*'`,
+                and(
+                  sql`${messagesTable.messageId} GLOB '[0-9]*'`,
+                  sql`CAST(${messagesTable.messageId} AS INTEGER) >= ${jumpWindow.min}`,
+                  sql`CAST(${messagesTable.messageId} AS INTEGER) <= ${jumpWindow.max}`,
+                ),
+              ),
+            ),
+          )
+          .orderBy(
+            sql`CASE WHEN ${messagesTable.messageId} GLOB '[0-9]*' THEN 0 ELSE 1 END ASC`,
+            sql`CAST(${messagesTable.messageId} AS INTEGER) ASC`,
+          )
+      : db
+          .select()
+          .from(messagesTable)
+          .where(eq(messagesTable.conversationId, conversationId))
+          .orderBy(
+            sql`CASE WHEN ${messagesTable.messageId} GLOB '[0-9]*' THEN 0 ELSE 1 END DESC`,
+            sql`CAST(${messagesTable.messageId} AS INTEGER) DESC`,
+          )
+          .limit(visibleCount),
+    [conversationId, visibleCount, jumpActive, jumpWindow?.min, jumpWindow?.max],
   )
 
-  const messages = useMemo(
-    () =>
-      [...rows]
-        .reverse()
-        .filter((row) => row.conversationId === conversationId)
-        .map((row) => cachedRowToChatMessage(row, currentUserId)),
-    [rows, conversationId, currentUserId],
-  )
+  const messages = useMemo(() => {
+    const ordered = jumpActive ? rows : [...rows].reverse()
+    return ordered
+      .filter((row) => row.conversationId === conversationId)
+      .map((row) => cachedRowToChatMessage(row, currentUserId))
+  }, [rows, conversationId, currentUserId, jumpActive])
 
   // Offline is not an error state: cached rows still render, and an empty
   // cache falls through to the default empty screen instead of a failure.
+  // While the initial load is still in flight NetInfo may flap offline at
+  // startup (`isInternetReachable` is briefly null), so keep showing the
+  // loading spinner instead of flashing the empty greeting for a frame.
   const status: MessagesStatus =
-    messages.length > 0 || !online ? "ready" : liveError ? "error" : fetchStatus
+    messages.length > 0
+      ? "ready"
+      : // The initial page had rows but the live query has not delivered them
+        // yet: stay on the spinner, never flash the empty state.
+        initialPageEmpty === false
+        ? "loading"
+        : !online && fetchStatus !== "loading"
+          ? "ready"
+          : liveError
+            ? "error"
+            : fetchStatus
 
   useFocusEffect(
     useCallback(() => {
@@ -181,6 +253,8 @@ export function useConversationMessages(
     setVisibleCount(RENDER_STEP)
     setReachedStart(false)
     setLoadingOlder(false)
+    setInitialPageEmpty(null)
+    setJumpWindow(null)
   }
 
   useEffect(() => {
@@ -256,13 +330,46 @@ export function useConversationMessages(
   )
 
   const fetchPage = useCallback(
-    (cursor: string | undefined, limit: number) =>
+    (cursor: string | undefined, limit: number, filter?: "before" | "after") =>
       apiRef.current.list({
         conversationId,
         ...(cursor ? { cursor } : {}),
         limit,
+        ...(filter ? { filter } : {}),
       }),
     [conversationId],
+  )
+
+  /**
+   * Cached numeric ids strictly beyond `boundary` in `direction`, ordered
+   * outward (`after` → ascending, `before` → descending), up to `step`.
+   * Shared by `loadOlder` and `loadNewer` to decide between revealing cached
+   * rows locally and fetching from the network.
+   */
+  const nextCachedIds = useCallback(
+    async (boundary: number, direction: "before" | "after", step: number): Promise<number[]> => {
+      const isAfter = direction === "after"
+      const rows = await db
+        .select({ messageId: messagesTable.messageId })
+        .from(messagesTable)
+        .where(
+          and(
+            eq(messagesTable.conversationId, conversationId),
+            sql`${messagesTable.messageId} GLOB '[0-9]*'`,
+            isAfter
+              ? sql`CAST(${messagesTable.messageId} AS INTEGER) > ${boundary}`
+              : sql`CAST(${messagesTable.messageId} AS INTEGER) < ${boundary}`,
+          ),
+        )
+        .orderBy(
+          isAfter
+            ? sql`CAST(${messagesTable.messageId} AS INTEGER) ASC`
+            : sql`CAST(${messagesTable.messageId} AS INTEGER) DESC`,
+        )
+        .limit(step)
+      return rows.map((row) => Number(row.messageId))
+    },
+    [conversationId, db],
   )
 
   useEffect(() => {
@@ -284,6 +391,7 @@ export function useConversationMessages(
         await cacheMessages(db, page.messages)
         cursorRef.current = page.nextCursor
         setReachedStart(!page.nextCursor)
+        setInitialPageEmpty(page.messages.length === 0)
         setFetchStatus("ready")
       } catch {
         if (!cancelled) setFetchStatus("error")
@@ -384,6 +492,8 @@ export function useConversationMessages(
       () =>
         subscribeToMessages({
           onCreated: (message, clientId) => {
+            // Only a genuinely new message from the peer vibrates/sounds;
+            // AppSync does not redeliver events, so no dedupe is needed.
             if (currentUserId && message.senderId !== currentUserId) {
               playMessageFeedback("received")
             }
@@ -446,6 +556,42 @@ export function useConversationMessages(
 
     void (async () => {
       try {
+        // Jump window: reveal cached older rows, or fetch past the window's top.
+        if (jumpWindow) {
+          if (jumpBeforeExhaustedRef.current) return
+
+          const ids = await nextCachedIds(jumpWindow.min, "before", RENDER_STEP).catch(
+            () => [] as number[],
+          )
+          // Gap-free adjacent run → reveal it; any hole or a boundary → fetch.
+          if (isContiguousRun(ids, jumpWindow.min, "before")) {
+            setJumpWindow((window) =>
+              window ? { min: ids[ids.length - 1], max: window.max } : window,
+            )
+            return
+          }
+
+          setLoadingOlder(true)
+          try {
+            const page = await fetchPage(String(jumpWindow.min), PAGE_SIZE, "before")
+            if (!activeRef.current) return
+            lastFetchAtRef.current = Date.now()
+            await cacheMessages(db, page.messages)
+            if (!page.nextCursor) jumpBeforeExhaustedRef.current = true
+            const oldest = page.messages.at(-1)?.messageId
+            if (oldest) {
+              setJumpWindow((window) =>
+                window ? { min: Math.min(window.min, Number(oldest)), max: window.max } : window,
+              )
+            }
+          } catch {
+            // Keep the window; the next scroll retries.
+          } finally {
+            setLoadingOlder(false)
+          }
+          return
+        }
+
         // Oldest rendered row; optimistic rows are non-numeric and sort last,
         // so the top of the ascending list is a numeric sequence id.
         const top = messages.find((message) => /^\d+$/.test(message.messageId))
@@ -509,7 +655,148 @@ export function useConversationMessages(
         loadingOlderRef.current = false
       }
     })()
-  }, [conversationId, db, fetchPage, messages, reachedStart])
+  }, [conversationId, db, fetchPage, messages, nextCachedIds, reachedStart, jumpWindow])
+
+  /**
+   * Centers the conversation on the message with `uid`: resolves its sequence,
+   * fetches `JUMP_RADIUS` messages on each side, caches them, and replaces the
+   * render window with that range. Returns false when the message is gone
+   * (404 / TTL-expired). The screen positions the list (no scroll animation)
+   * once the target appears in the replaced window.
+   */
+  const jumpToMessage = useCallback(
+    async (uid: string): Promise<boolean> => {
+      // A fresh jump resets directional exhaustion.
+      jumpBeforeExhaustedRef.current = false
+      jumpAfterExhaustedRef.current = false
+
+      // Resolve the target's sequence: cached row first, then the API.
+      let sequence: number | null = null
+      try {
+        const rows = await db
+          .select({ messageId: messagesTable.messageId })
+          .from(messagesTable)
+          .where(eq(messagesTable.uid, uid))
+          .limit(1)
+        const id = rows[0] ? Number(rows[0].messageId) : NaN
+        if (Number.isInteger(id) && id >= 1) sequence = id
+      } catch {
+        // Cache read failed; resolve from the network below.
+      }
+
+      // Not cached: fetch the single message; it is cached together with the
+      // surrounding pages below (one write, so the live query does not flicker).
+      let targetMessage: Message | null = null
+      if (sequence === null) {
+        try {
+          targetMessage = await conversationsApi.getMessage({ conversationId, uid })
+          const id = Number(targetMessage.messageId)
+          sequence = Number.isInteger(id) && id >= 1 ? id : null
+        } catch {
+          return false
+        }
+      }
+      if (sequence === null) return false
+
+      // Check what's already cached contiguously on each side, so a jump into
+      // already-loaded history never re-fetches.
+      const [cachedBefore, cachedAfter] = await Promise.all([
+        nextCachedIds(sequence, "before", JUMP_RADIUS).catch(() => [] as number[]),
+        nextCachedIds(sequence, "after", JUMP_RADIUS).catch(() => [] as number[]),
+      ])
+      const hasBefore = isContiguousRun(cachedBefore, sequence, "before")
+      const hasAfter = isContiguousRun(cachedAfter, sequence, "after")
+
+      // Fetch only the sides that are not already cached contiguously.
+      const [before, after] = await Promise.all([
+        hasBefore
+          ? null
+          : fetchPage(String(sequence), JUMP_RADIUS, "before").catch((error) => {
+              console.warn("[messages] failed to fetch before page for jump", error)
+              return null
+            }),
+        hasAfter
+          ? null
+          : fetchPage(String(sequence), JUMP_RADIUS, "after").catch((error) => {
+              console.warn("[messages] failed to fetch after page for jump", error)
+              return null
+            }),
+      ])
+
+      // One combined cache write (target + fetched pages) so the live query only
+      // re-runs once instead of flickering through several intermediate rows.
+      const batch: Message[] = [
+        ...(targetMessage ? [targetMessage] : []),
+        ...(before?.messages ?? []),
+        ...(after?.messages ?? []),
+      ]
+      if (batch.length > 0) {
+        await cacheMessages(db, batch).catch(() => undefined)
+      }
+
+      let min = hasBefore ? cachedBefore[cachedBefore.length - 1] : sequence
+      let max = hasAfter ? cachedAfter[cachedAfter.length - 1] : sequence
+      for (const message of batch) {
+        const id = Number(message.messageId)
+        if (Number.isInteger(id) && id >= 1) {
+          min = Math.min(min, id)
+          max = Math.max(max, id)
+        }
+      }
+
+      setJumpWindow({ min, max })
+      return true
+    },
+    [conversationId, db, fetchPage, nextCachedIds],
+  )
+
+  /** Pages newer than the jump window's bottom (onEndReached). */
+  const loadNewer = useCallback(() => {
+    if (loadingOlderRef.current || !jumpWindow) return
+    if (jumpAfterExhaustedRef.current) return
+    loadingOlderRef.current = true
+
+    void (async () => {
+      try {
+        const ids = await nextCachedIds(jumpWindow.max, "after", RENDER_STEP).catch(
+          () => [] as number[],
+        )
+        // Gap-free adjacent run → reveal it; any hole or a boundary → fetch.
+        if (isContiguousRun(ids, jumpWindow.max, "after")) {
+          setJumpWindow((window) =>
+            window ? { min: window.min, max: ids[ids.length - 1] } : window,
+          )
+          return
+        }
+
+        setLoadingOlder(true)
+        const page = await fetchPage(String(jumpWindow.max), PAGE_SIZE, "after")
+        if (!activeRef.current) return
+        lastFetchAtRef.current = Date.now()
+        await cacheMessages(db, page.messages)
+        if (!page.nextCursor) jumpAfterExhaustedRef.current = true
+        const newest = page.messages.at(-1)?.messageId
+        if (newest) {
+          setJumpWindow((window) =>
+            window ? { min: window.min, max: Math.max(window.max, Number(newest)) } : window,
+          )
+        }
+      } catch {
+        // Keep the window; the next scroll retries.
+      } finally {
+        setLoadingOlder(false)
+        loadingOlderRef.current = false
+      }
+    })()
+  }, [db, fetchPage, jumpWindow, nextCachedIds])
+
+  /** Leaves jump mode and returns to the newest `RENDER_STEP` messages. */
+  const exitJump = useCallback(() => {
+    setJumpWindow(null)
+    setVisibleCount(RENDER_STEP)
+    jumpBeforeExhaustedRef.current = false
+    jumpAfterExhaustedRef.current = false
+  }, [])
 
   const send = useCallback(
     (text: string, replyTo?: string): boolean => {
@@ -524,7 +811,8 @@ export function useConversationMessages(
         return false
       }
 
-      playMessageFeedback("sent")
+      if (jumpWindow) exitJump()
+      playMessageFeedback("sent", false)
       const clientId = newClientId()
       const now = Date.now()
       const optimistic: Message = {
@@ -568,7 +856,19 @@ export function useConversationMessages(
 
       return true
     },
-    [api, conversationId, currentUserId, db, online, stopTyping, toast, watchDelivery, peerUserId],
+    [
+      api,
+      conversationId,
+      currentUserId,
+      db,
+      online,
+      stopTyping,
+      toast,
+      watchDelivery,
+      peerUserId,
+      exitJump,
+      jumpWindow,
+    ],
   )
 
   const sendMedia = useCallback(
@@ -584,7 +884,8 @@ export function useConversationMessages(
         return
       }
 
-      playMessageFeedback("sent")
+      if (jumpWindow) exitJump()
+      playMessageFeedback("sent", false)
       const contentType = normalizeMediaContentType(media.fileName, media.mimeType)
       if (!contentType) {
         toast({ title: "File type not supported", variant: "destructive" })
@@ -661,7 +962,18 @@ export function useConversationMessages(
         }
       })()
     },
-    [api, conversationId, currentUserId, db, online, toast, watchDelivery, peerUserId],
+    [
+      api,
+      conversationId,
+      currentUserId,
+      db,
+      online,
+      toast,
+      watchDelivery,
+      peerUserId,
+      exitJump,
+      jumpWindow,
+    ],
   )
 
   const sendAudio = useCallback(
@@ -688,7 +1000,8 @@ export function useConversationMessages(
       }
 
       const sizeBytes = Math.max(audio.sizeBytes, 1)
-      playMessageFeedback("sent")
+      if (jumpWindow) exitJump()
+      playMessageFeedback("sent", false)
       const clientId = newClientId()
       const now = Date.now()
       const optimistic: Message = {
@@ -755,7 +1068,18 @@ export function useConversationMessages(
         }
       })()
     },
-    [api, conversationId, currentUserId, db, online, toast, watchDelivery, peerUserId],
+    [
+      api,
+      conversationId,
+      currentUserId,
+      db,
+      online,
+      toast,
+      watchDelivery,
+      peerUserId,
+      exitJump,
+      jumpWindow,
+    ],
   )
 
   const retry = useCallback(
@@ -772,7 +1096,8 @@ export function useConversationMessages(
         return
       }
 
-      playMessageFeedback("sent")
+      if (jumpWindow) exitJump()
+      playMessageFeedback("sent", false)
       const clientId = newClientId()
       const now = Date.now()
       const optimistic: Message = {
@@ -812,7 +1137,7 @@ export function useConversationMessages(
         }
       })()
     },
-    [api, conversationId, db, online, toast, watchDelivery, peerUserId],
+    [api, conversationId, db, online, toast, watchDelivery, peerUserId, exitJump, jumpWindow],
   )
 
   const editMessage = useCallback(
@@ -928,6 +1253,10 @@ export function useConversationMessages(
       reachedStart,
       loadingOlder,
       loadOlder,
+      loadNewer,
+      jumpToMessage,
+      exitJump,
+      jumpActive,
       send,
       sendMedia,
       sendAudio,
@@ -943,6 +1272,10 @@ export function useConversationMessages(
       reachedStart,
       loadingOlder,
       loadOlder,
+      loadNewer,
+      jumpToMessage,
+      exitJump,
+      jumpActive,
       send,
       sendMedia,
       sendAudio,

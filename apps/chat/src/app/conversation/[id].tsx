@@ -64,6 +64,7 @@ import {
   useConversationMessages,
   useConversationMeta,
   useDocumentDownload,
+  useJumpToMessage,
   useMessageListScroll,
   usePeerPresence,
   type ChatMessage,
@@ -105,6 +106,10 @@ export default function ConversationScreen() {
     reachedStart,
     loadingOlder,
     loadOlder,
+    loadNewer,
+    jumpToMessage,
+    exitJump,
+    jumpActive,
     send,
     sendMedia,
     sendAudio,
@@ -118,13 +123,31 @@ export default function ConversationScreen() {
   const { listRef, awayFromBottom, onScroll, scrollToBottom, onLoad } =
     useMessageListScroll<ChatMessage>()
 
+  const { jumpTo, highlightUid } = useJumpToMessage({
+    listRef,
+    messages,
+    resolveMessage: jumpToMessage,
+  })
+
+  // Stable MVCP config: an inline literal re-anchors FlashList on every render.
+  const maintainVisibleContentPosition = useMemo(() => ({ startRenderingFromBottom: true }), [])
+
+  // Leaving a reply jump returns the list to the newest message.
+  const wasJumpingRef = useRef(false)
+  useEffect(() => {
+    if (wasJumpingRef.current && !jumpActive) scrollToBottom(false)
+    wasJumpingRef.current = jumpActive
+  }, [jumpActive, scrollToBottom])
+
   const lastMessageId = messages.at(-1)?.uid
   const lastMessageIdRef = useRef<string | undefined>(lastMessageId)
   useEffect(() => {
     const previous = lastMessageIdRef.current
     lastMessageIdRef.current = lastMessageId
 
-    if (!lastMessageId) return
+    // The jump window swaps the whole list and manages its own positioning;
+    // never auto-scroll to the bottom while it is active.
+    if (!lastMessageId || jumpActive) return
     // First rows rendered: anchor at the newest row once. The list's `onLoad`
     // can fire before the data settles, which left the bottom half off-screen.
     if (previous === undefined) {
@@ -133,12 +156,21 @@ export default function ConversationScreen() {
     }
     if (previous === lastMessageId) return
     if (!awayFromBottom) scrollToBottom(true)
-  }, [lastMessageId, awayFromBottom, scrollToBottom])
+  }, [lastMessageId, awayFromBottom, scrollToBottom, jumpActive])
 
   // Follow the typing bubble only when the user is already at the bottom.
   useEffect(() => {
     if (peerTyping && !awayFromBottom) scrollToBottom(true)
   }, [peerTyping, awayFromBottom, scrollToBottom])
+
+  // When the composer's keyboard opens, keep the newest message visible above
+  // it instead of letting the keyboard cover the bottom of the list.
+  useEffect(() => {
+    const sub = Keyboard.addListener("keyboardDidShow", () => {
+      scrollToBottom(true)
+    })
+    return () => sub.remove()
+  }, [scrollToBottom])
 
   const media = useMemo(() => collectMedia(messages), [messages])
 
@@ -467,6 +499,8 @@ export default function ConversationScreen() {
           }
           onRetry={item.status === "failed" ? () => retry(item) : undefined}
           onOpenMedia={openMedia}
+          onReplyTap={jumpTo}
+          highlighted={highlightUid === item.uid}
         />
       )
 
@@ -488,7 +522,17 @@ export default function ConversationScreen() {
         </View>
       )
     },
-    [colors.secondary, openMedia, retry, selectMessage, selectedIds, selectionActive, startReply],
+    [
+      colors.secondary,
+      highlightUid,
+      jumpTo,
+      openMedia,
+      retry,
+      selectMessage,
+      selectedIds,
+      selectionActive,
+      startReply,
+    ],
   )
 
   const emptyState =
@@ -568,12 +612,14 @@ export default function ConversationScreen() {
             renderItem={renderItem}
             onStartReached={loadOlder}
             onStartReachedThreshold={0.7}
+            onEndReached={loadNewer}
+            onEndReachedThreshold={0.3}
             keyExtractor={keyExtractor}
             contentContainerStyle={styles.listContent}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             showsVerticalScrollIndicator={false}
-            maintainVisibleContentPosition={{ startRenderingFromBottom: true }}
+            maintainVisibleContentPosition={maintainVisibleContentPosition}
             onLoad={onLoad}
             onScroll={onScroll}
             scrollEventThrottle={32}
@@ -584,6 +630,7 @@ export default function ConversationScreen() {
                   avatar={avatar}
                   reachedStart={reachedStart}
                   loadingOlder={loadingOlder}
+                  jumpActive={jumpActive}
                 />
               ) : null
             }
@@ -593,7 +640,10 @@ export default function ConversationScreen() {
 
           {awayFromBottom ? (
             <Pressable
-              onPress={() => scrollToBottom(true)}
+              onPress={() => {
+                if (jumpActive) exitJump()
+                else scrollToBottom(true)
+              }}
               accessibilityRole="button"
               accessibilityLabel="Jump to latest message"
               className="absolute bottom-24 end-4 h-10 w-10 items-center justify-center rounded-full border border-border bg-card shadow-md active:opacity-80"

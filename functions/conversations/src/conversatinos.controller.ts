@@ -35,6 +35,7 @@ export const listMessagesController = async (c: Context) => {
     conversationId: query.conversationId,
     cursor: query.cursor,
     limit: query.limit,
+    direction: query.filter,
   })
 
   return c.json(resp)
