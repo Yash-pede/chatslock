@@ -123,6 +123,19 @@ export const conversationsApi = {
     return unwrap<Message>(data)
   },
 
+  /**
+   * `GET /api/conversations/peer-read?conversationId=` — the peer's last read
+   * receipt, used to render the sender's blue ticks.
+   */
+  getPeerRead: async (input: {
+    conversationId: string
+  }): Promise<{ lastReadId: string | null; lastReadAt: number | null }> => {
+    const { data } = await apiClient.get("/api/conversations/peer-read", {
+      params: { conversationId: input.conversationId },
+    })
+    return unwrap<{ lastReadId: string | null; lastReadAt: number | null }>(data)
+  },
+
   /** `POST /api/conversations/profiles` — peer profiles by id (batched). */
 
   /** `POST /api/conversations/media` — presigns a media upload (S3 POST). */

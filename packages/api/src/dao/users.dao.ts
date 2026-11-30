@@ -107,6 +107,26 @@ export const usersDao = {
 
     return result.Items?.map((item) => parseOrThrow(userSchema, item))
   },
+  searchUserByUsername: async (input: { username: string }) => {
+    const result = await AWSManager.dbClient.send(
+      new QueryCommand({
+        TableName: TABLE_NAME,
+        IndexName: USERNAME_GSI,
+
+        KeyConditionExpression: "#sk = :sk AND begins_with(#username, :username)",
+        ExpressionAttributeNames: {
+          "#sk": "SK",
+          "#username": "username",
+        },
+        ExpressionAttributeValues: {
+          ":sk": usersk.PROFILE,
+          ":username": input.username.toLowerCase(),
+        },
+      }),
+    )
+
+    return result.Items?.map((item) => parseOrThrow(userSchema, item))
+  },
   updateUser: async (input: UpdateUserInput): Promise<void> => {
     const { userId } = parseOrThrow(updateUserSchema, input)
     const attributes = definedEntries(input, ["userId"])

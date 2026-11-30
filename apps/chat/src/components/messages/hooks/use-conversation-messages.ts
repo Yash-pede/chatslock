@@ -23,6 +23,7 @@ import { playMessageFeedback, playMessageHaptic } from "@/lib/message-feedback"
 import {
   cacheMessages,
   cacheOptimisticMessage,
+  cachePeerRead,
   cacheServerMessage,
   conversationPreview,
   failPendingMessage,
@@ -35,7 +36,11 @@ import {
   updateCachedMessageBody,
   useLocalDb,
 } from "@/db"
-import { messages as messagesTable, type CachedMessage } from "@/db/schema"
+import {
+  conversations as conversationsTable,
+  messages as messagesTable,
+  type CachedMessage,
+} from "@/db/schema"
 import { cachedRowToChatMessage } from "../lib/mappers"
 import type { ChatMessage, PickedMedia } from "../types"
 import type { RecordedAudio } from "./use-audio-recorder"
@@ -66,9 +71,10 @@ export interface UseConversationMessagesResult {
   ) => void
   retry: (message: ChatMessage) => void
   peerTyping: boolean
-  notifyTyping: () => void
+  notifyTyping: (typing: boolean) => void
   editMessage: (message: ChatMessage, body: string) => void
   deleteMessage: (message: ChatMessage) => void
+  dateSeparators: Map<string, string>
 }
 
 const PAGE_SIZE = 50
@@ -176,6 +182,20 @@ export function useConversationMessages(
   )
   const peerUserId = getPeerUserId(conversationId, currentUserId)!
 
+  /** Highest message sequence we have already published as read. */
+  const lastPublishedReadRef = useRef(0)
+
+  /** Marks the conversation read up to `messageId` (only ever advances). */
+  const publishRead = useCallback(
+    (messageId: string) => {
+      const seq = Number(messageId)
+      if (!Number.isInteger(seq) || seq <= lastPublishedReadRef.current) return
+      lastPublishedReadRef.current = seq
+      void api.read(messageId).catch(() => undefined)
+    },
+    [api],
+  )
+
   const jumpActive = jumpWindow !== null
 
   const { data: rows, error: liveError } = useLiveQuery(
@@ -213,12 +233,87 @@ export function useConversationMessages(
     [conversationId, visibleCount, jumpActive, jumpWindow?.min, jumpWindow?.max],
   )
 
+  const ownerUserId = currentUserId ?? ""
+
+  // The peer's read receipt, cached locally so blue ticks render straight from
+  // SQLite (the live query re-runs when `cachePeerRead` writes it).
+  const peerReadQuery = useMemo(
+    () =>
+      db
+        .select({ lastPeerReadId: conversationsTable.lastPeerReadId })
+        .from(conversationsTable)
+        .where(
+          and(
+            eq(conversationsTable.ownerUserId, ownerUserId),
+            eq(conversationsTable.conversationId, conversationId),
+          ),
+        )
+        .limit(1),
+    [db, ownerUserId, conversationId],
+  )
+  const { data: peerReadRows } = useLiveQuery(peerReadQuery, [peerReadQuery])
+  const peerLastReadId = peerReadRows[0]?.lastPeerReadId ?? null
+
+  // Latest peer read id, mirrored from the live query for the monotonic guard.
+  const lastPeerReadIdRef = useRef<string | null>(null)
+  useEffect(() => {
+    lastPeerReadIdRef.current = peerLastReadId
+  }, [peerLastReadId])
+
   const messages = useMemo(() => {
     const ordered = jumpActive ? rows : [...rows].reverse()
     return ordered
       .filter((row) => row.conversationId === conversationId)
-      .map((row) => cachedRowToChatMessage(row, currentUserId))
-  }, [rows, conversationId, currentUserId, jumpActive])
+      .map((row) => {
+        const message = cachedRowToChatMessage(row, currentUserId)
+        // Acknowledged own messages: grey double tick, or blue once the peer
+        // has read up to (or past) this message.
+        if (message.isMine && message.status === "sent") {
+          const seq = Number(message.messageId)
+          const peerSeq = Number(peerLastReadId)
+          message.status =
+            Number.isInteger(seq) && Number.isInteger(peerSeq) && seq <= peerSeq
+              ? "read"
+              : "delivered"
+        }
+        return message
+      })
+  }, [rows, conversationId, currentUserId, jumpActive, peerLastReadId])
+
+  /** Local-calendar day key, DST-safe (no ms arithmetic). */
+  function dayKey(date: Date): string {
+    return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+  }
+
+  /** "Today" / "Yesterday" / "Monday, 3 March" (year added only if not this year). */
+  function formatDateSeparator(date: Date): string {
+    const now = new Date()
+    if (dayKey(date) === dayKey(now)) return "Today"
+    const yesterday = new Date(now)
+    yesterday.setDate(yesterday.getDate() - 1)
+    if (dayKey(date) === dayKey(yesterday)) return "Yesterday"
+
+    return date.toLocaleDateString(undefined, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+    })
+  }
+
+  const dateSeparators = useMemo(() => {
+    const map = new Map<string, string>()
+    let lastDay: string | null = null
+    for (const message of messages) {
+      const date = new Date(message.createdAt)
+      const key = dayKey(date)
+      if (key === lastDay) continue
+      lastDay = key
+      map.set(message.uid, formatDateSeparator(date))
+    }
+    return map
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages])
 
   // Offline is not an error state: cached rows still render, and an empty
   // cache falls through to the default empty screen instead of a failure.
@@ -393,6 +488,30 @@ export function useConversationMessages(
         setReachedStart(!page.nextCursor)
         setInitialPageEmpty(page.messages.length === 0)
         setFetchStatus("ready")
+
+        // Opening the conversation marks it read up to the newest message.
+        const newest = page.messages[0]?.messageId
+        if (newest) publishRead(newest)
+
+        // Fetch the peer's read receipt so the sender's blue ticks are correct
+        // on open, and cache it (the live query then updates the ticks).
+        if (currentUserId) {
+          void conversationsApi
+            .getPeerRead({ conversationId })
+            .then((res) => {
+              // Never regress a live receipt with a stale initial response.
+              const newSeq = Number(res.lastReadId ?? 0)
+              const currentSeq = Number(lastPeerReadIdRef.current ?? 0)
+              if (newSeq <= currentSeq) return
+              return cachePeerRead(db, {
+                ownerUserId: currentUserId,
+                conversationId,
+                lastReadId: res.lastReadId,
+                lastReadAt: res.lastReadAt,
+              })
+            })
+            .catch(() => undefined)
+        }
       } catch {
         if (!cancelled) setFetchStatus("error")
       }
@@ -401,7 +520,7 @@ export function useConversationMessages(
     return () => {
       cancelled = true
     }
-  }, [conversationId, db, fetchPage])
+  }, [conversationId, currentUserId, db, fetchPage, publishRead])
 
   useEffect(() => {
     if (reconnectVersion === handledReconnectRef.current) return
@@ -442,20 +561,7 @@ export function useConversationMessages(
     [api],
   )
 
-  /** START once, then a STOP after 2s without a keystroke. */
-  const notifyTyping = useCallback(() => {
-    if (!typingSentRef.current) {
-      typingSentRef.current = true
-      setTyping("START")
-    }
-
-    if (typingStopTimer.current) clearTimeout(typingStopTimer.current)
-    typingStopTimer.current = setTimeout(() => {
-      typingSentRef.current = false
-      setTyping("STOP")
-    }, 4_000)
-  }, [setTyping])
-
+  /** Sends STOP immediately when the composer is cleared or loses text. */
   const stopTyping = useCallback(() => {
     if (typingStopTimer.current) {
       clearTimeout(typingStopTimer.current)
@@ -466,6 +572,28 @@ export function useConversationMessages(
       setTyping("STOP")
     }
   }, [setTyping])
+
+  /** START once, then a STOP after 4s without a keystroke; STOP on empty. */
+  const notifyTyping = useCallback(
+    (typing: boolean) => {
+      if (!typing) {
+        stopTyping()
+        return
+      }
+
+      if (!typingSentRef.current) {
+        typingSentRef.current = true
+        setTyping("START")
+      }
+
+      if (typingStopTimer.current) clearTimeout(typingStopTimer.current)
+      typingStopTimer.current = setTimeout(() => {
+        typingSentRef.current = false
+        setTyping("STOP")
+      }, 4_000)
+    },
+    [setTyping, stopTyping],
+  )
 
   const handlePeerTyping = useCallback(
     (event: MessageTypingData) => {
@@ -492,10 +620,12 @@ export function useConversationMessages(
       () =>
         subscribeToMessages({
           onCreated: (message, clientId) => {
-            // Only a genuinely new message from the peer vibrates/sounds;
-            // AppSync does not redeliver events, so no dedupe is needed.
+            // Only a genuinely new message from the peer vibrates/sounds and
+            // marks the conversation as read up to it; AppSync does not
+            // redeliver events, so no dedupe is needed.
             if (currentUserId && message.senderId !== currentUserId) {
               playMessageFeedback("received")
+              publishRead(message.messageId)
             }
             upsertServerMessage(message, clientId)
           },
@@ -521,12 +651,30 @@ export function useConversationMessages(
             }
           },
           onTyping: handlePeerTyping,
+          onRead: (event) => {
+            // Ignore our own echo; only the peer's read advances the ticks.
+            if (!currentUserId || event.userId === currentUserId) return
+            const seq = Number(event.messageId)
+            const current = Number(lastPeerReadIdRef.current ?? 0)
+            if (!Number.isInteger(seq) || seq <= current) return
+
+            lastPeerReadIdRef.current = event.messageId
+            void cachePeerRead(db, {
+              ownerUserId: currentUserId,
+              conversationId,
+              lastReadId: event.messageId,
+              lastReadAt: Date.now(),
+            }).catch((error) => {
+              console.warn("[db] failed to cache peer read", error)
+            })
+          },
         }),
       [
         currentUserId,
         db,
         conversationId,
         handlePeerTyping,
+        publishRead,
         settleMutation,
         subscribeToMessages,
         upsertServerMessage,
@@ -1265,6 +1413,7 @@ export function useConversationMessages(
       notifyTyping,
       editMessage,
       deleteMessage,
+      dateSeparators,
     }),
     [
       messages,
@@ -1284,6 +1433,7 @@ export function useConversationMessages(
       notifyTyping,
       editMessage,
       deleteMessage,
+      dateSeparators,
     ],
   )
 }

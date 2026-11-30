@@ -358,3 +358,11 @@ export const getPublicProfilesByIds = async ({ userIds }: { userIds: string[] })
   const profiles = await usersDao.getPublicProfilesByIds({ userIds })
   return Promise.all(profiles.map((profile) => usersDao.withPresence(profile)))
 }
+
+/** Prefix search over public usernames for the search bar. */
+export const searchUsersByUsername = async ({ username }: { username: string }) => {
+  const users = await usersDao.searchUserByUsername({
+    username: username.trim().toLowerCase(),
+  })
+  return (users ?? []).map((user) => parseOrThrow(conversationUserProfileSchema, user))
+}

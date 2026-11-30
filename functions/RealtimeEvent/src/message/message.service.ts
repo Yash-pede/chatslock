@@ -12,7 +12,6 @@ import {
   type UserId,
 } from "@repo/types/schema"
 import type { DeleteMessageReq, EditMessageReq, SendMessageReq } from "@repo/types/req"
-
 const { logger } = AWSManager
 
 /**
@@ -290,5 +289,25 @@ export const deleteMessageService = async ({
     }
   } catch (error) {
     throw asApiError(error, `message.delete failed for ${deleterId}`)
+  }
+}
+
+export const readMessageService = async ({
+  readerId,
+  conversationId,
+  messageId,
+}: {
+  readerId: UserId
+  conversationId: ConversationId
+  messageId: string
+}): Promise<{ messageId: string }> => {
+  try {
+    assertConversationMember(conversationId, readerId)
+
+    await conversationsDao.markConversationRead({ userId: readerId, conversationId, messageId })
+
+    return { messageId }
+  } catch (error) {
+    throw asApiError(error, `message.read failed for ${readerId}`)
   }
 }

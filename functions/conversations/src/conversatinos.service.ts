@@ -85,6 +85,36 @@ export const getMessageService = async ({
   return message
 }
 
+/**
+ * The peer's read receipt for a direct conversation: the last message id they
+ * read and when. `null`s when the peer has never read anything (or there is no
+ * peer, e.g. a group/support conversation).
+ */
+export const getPeerReadService = async ({
+  userId,
+  conversationId,
+}: {
+  userId: UserId
+  conversationId: ConversationId
+}): Promise<{ lastReadId: string | null; lastReadAt: number | null }> => {
+  assertConversationMember(conversationId, userId)
+
+  const peerId = getPeerUserId(conversationId, userId)
+  if (!peerId) {
+    return { lastReadId: null, lastReadAt: null }
+  }
+
+  const member = await conversationsDao.getUserConversationMember({
+    userId: peerId,
+    conversationId,
+  })
+
+  return {
+    lastReadId: member?.lastReadId ?? null,
+    lastReadAt: member?.lastReadAt ?? null,
+  }
+}
+
 export const chatPageConversationsService = async ({
   userId,
   pageSize,

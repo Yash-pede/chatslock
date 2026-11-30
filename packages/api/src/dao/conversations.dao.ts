@@ -275,6 +275,52 @@ export const conversationsDao = {
     )
   },
 
+  /**
+   * Advances the caller's read pointer for a conversation. Read only, so a
+   * stale/older receipt never regresses `lastReadId`: the pointer is updated
+   * only when the incoming sequence is strictly newer than the stored one.
+   */
+  markConversationRead: async (input: {
+    userId: UserId
+    conversationId: ConversationId
+    messageId: MessageId
+  }) => {
+    parseConversationId(input.conversationId)
+
+    const resp = await AWSManager.dbClient.send(
+      new GetCommand({
+        TableName: TABLE_NAME,
+        Key: {
+          PK: buildKey(PREFIXES.USER, input.userId),
+          SK: `${PREFIXES.CONVERSATION}${input.conversationId}`,
+        },
+      }),
+    )
+    const currentSeq = Number(resp.Item?.lastReadId ?? 0)
+    const incomingSeq = Number(input.messageId)
+
+    if (!Number.isInteger(incomingSeq) || incomingSeq <= currentSeq) return
+
+    return AWSManager.dbClient.send(
+      new UpdateCommand({
+        TableName: TABLE_NAME,
+        Key: {
+          PK: buildKey(PREFIXES.USER, input.userId),
+          SK: `${PREFIXES.CONVERSATION}${input.conversationId}`,
+        },
+        UpdateExpression: "SET #lastReadId = :lastReadId, #lastReadAt = :lastReadAt",
+        ExpressionAttributeNames: {
+          "#lastReadId": "lastReadId",
+          "#lastReadAt": "lastReadAt",
+        },
+        ExpressionAttributeValues: {
+          ":lastReadId": input.messageId,
+          ":lastReadAt": Date.now(),
+        },
+      }),
+    )
+  },
+
   /** True when the two users have a DIRECT conversation (2 ids sorted in the key). */
   hasDirectConversationWith: async (input: {
     userId: UserId

@@ -53,6 +53,27 @@ export async function resetCachedConversationUnread(
     )
 }
 
+/** Caches the peer's read receipt so sent messages can render their ticks offline. */
+export async function cachePeerRead(
+  db: Database,
+  input: {
+    ownerUserId: string
+    conversationId: string
+    lastReadId: string | null
+    lastReadAt: number | null
+  },
+): Promise<void> {
+  await db
+    .update(conversations)
+    .set({ lastPeerReadId: input.lastReadId, lastPeerReadAt: input.lastReadAt })
+    .where(
+      and(
+        eq(conversations.ownerUserId, input.ownerUserId),
+        eq(conversations.conversationId, input.conversationId),
+      ),
+    )
+}
+
 /** A push notification means an unseen message: bump the local badge by one. */
 export async function incrementCachedConversationUnread(
   db: Database,

@@ -16,9 +16,12 @@ const ICON_OFFSET_X = 48
 export function SwipeToReply({
   children,
   onReply,
+  enabled = true,
 }: {
   children: React.ReactNode
   onReply: () => void
+  /** Disables the swipe gesture (e.g. while messages are being selected). */
+  enabled?: boolean
 }) {
   const colors = useThemeColors()
   const translateX = useSharedValue(0)
@@ -28,6 +31,7 @@ export function SwipeToReply({
   }, [onReply])
 
   const pan = Gesture.Pan()
+    .enabled(enabled)
     .activeOffsetX(20)
     .failOffsetY([-12, 12])
     .onUpdate((event) => {

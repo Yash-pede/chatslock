@@ -6,6 +6,7 @@ import {
   getPublicProfileReq,
   getUserProfilesReq,
   revokeSessionSchema,
+  searchUserByUsernameReq,
   updateMyProfileSchema,
   updateSessionPushTokenSchema,
   userActiveConversationReq,
@@ -21,6 +22,7 @@ import {
   getSessionsController,
   onboardingController,
   revokeSessionController,
+  searchUsersController,
   updateMyProfileController,
   updateSessionPushTokenController,
   userConversationController,
@@ -43,6 +45,7 @@ app.post("/onboarding", validateWithZod(userOnboardingSchema), onboardingControl
 app.get("/me", getUserByIdController)
 app.get("/profile", validateWithZod(getPublicProfileReq), getPublicProfileController)
 app.post("/profiles", validateWithZod(getUserProfilesReq), getPublicProfilesController)
+app.get("/search", validateWithZod(searchUserByUsernameReq), searchUsersController)
 
 app.post("/avatar", validateWithZod(avatarImagePresignUrlSchema), getAvatarPresignedUrlController)
 app.post(

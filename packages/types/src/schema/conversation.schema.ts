@@ -70,6 +70,8 @@ export const userMember_conversationItem = z.strictObject({
   lastMessageId: z.optional(messageIdSchema),
   lastMessagePreview: z.optional(z.string()),
   lastMessageAt: z.optional(zodTimestamp),
+  lastReadId: z.optional(messageIdSchema),
+  lastReadAt: z.optional(zodTimestamp),
 })
 
 /**

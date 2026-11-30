@@ -3,7 +3,7 @@ import { router } from "expo-router"
 import { RefreshControl, SectionList, View } from "react-native"
 import { Button, SafeArea, Spinner, Text, useThemeColors } from "@repo/ui"
 import { useIdentity } from "@/context/AuthContext"
-import { ComposeButton } from "@/components/chats/compose-button"
+// import { ComposeButton } from "@/components/chats/compose-button"
 import { ConversationRow } from "@/components/chats/conversation-row"
 import { ChatFilterTabs, ChatsTitleBar } from "@/components/chats/chats-header"
 import {
@@ -115,8 +115,6 @@ export default function ChatsScreen() {
             }
           />
         )}
-
-        <ComposeButton />
       </View>
     </SafeArea>
   )

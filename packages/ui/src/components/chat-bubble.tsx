@@ -58,12 +58,13 @@ export function ChatBubble({
 }: ChatBubbleProps) {
   const isSent = variant === "sent"
   const colors = useThemeColors()
-  const tick = `${colors.primaryForeground}b3`
   const forwardedColor = isSent ? `${colors.primaryForeground}99` : colors.mutedForeground
+  // Ticks sit on the blue sent bubble, so they are always white to stay visible.
+  const TICK_COLOR = "#ffffff"
 
   return (
     <View className={cn(bubbleVariants({ variant }), radius.surface, className)} {...props}>
-      {isForwarded ? (
+      {/*{isForwarded ? (
         <View className="mb-0.5 flex-row items-center gap-1">
           <CornerUpRight size={12} color={forwardedColor} />
           <RNText
@@ -75,7 +76,7 @@ export function ChatBubble({
             Forwarded
           </RNText>
         </View>
-      ) : null}
+      ) : null}*/}
       {replyPreview}
       {typeof children === "string" ? (
         <RNText className={cn(textVariants({ variant }), textClassName)}>{children}</RNText>
@@ -104,23 +105,13 @@ export function ChatBubble({
             />
           ) : null}
           {status && isSent ? (
-            status === "sent" || status === "sending" ? (
-              <Check
-                size={12}
-                color={status === "sending" ? `${colors.primaryForeground}66` : tick}
-              />
-            ) : (
-              <CheckCheck
-                size={12}
-                color={
-                  status === "read"
-                    ? colors.accentForeground
-                    : status === "failed"
-                      ? colors.destructive
-                      : tick
-                }
-              />
-            )
+            status === "read" ? (
+              <CheckCheck size={14} strokeWidth={2} color={TICK_COLOR} />
+            ) : status === "delivered" || status === "sent" ? (
+              <Check size={14} strokeWidth={2} color={TICK_COLOR} />
+            ) : status === "failed" ? (
+              <CheckCheck size={14} strokeWidth={2} color={colors.destructive} />
+            ) : null
           ) : null}
         </View>
       ) : null}

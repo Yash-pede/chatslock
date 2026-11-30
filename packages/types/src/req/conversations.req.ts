@@ -65,6 +65,18 @@ export const getMessageSchema = baseSchema.extend({
 
 export type GetMessageRequest = z.infer<typeof getMessageSchema>
 
+/**
+ * `GET /api/conversations/peer-read?conversationId=…` — the peer's read receipt
+ * (last message they read and when), used to render the sender's blue ticks.
+ */
+export const getPeerReadSchema = baseSchema.extend({
+  query: z.strictObject({
+    conversationId: compositeConversationId,
+  }),
+})
+
+export type GetPeerReadRequest = z.infer<typeof getPeerReadSchema>
+
 /** `GET /api/conversations/direct?userId=` — the direct chat with one peer. */
 export const getDirectConversationSchema = baseSchema.extend({
   query: z.strictObject({

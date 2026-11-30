@@ -6,6 +6,7 @@ import type {
   UpdateMyProfileRequest,
   GetPublicProfileRequest,
   GetUserProfilesRequest,
+  SearchUserByUsernameRequest,
   UpdateSessionPushTokenRequest,
   UserActiveConversationReq,
   UserOnboardingRequest,
@@ -19,6 +20,7 @@ import {
   getUserSessions,
   onboardUser,
   revokeUserSession,
+  searchUsersByUsername,
   updateMyProfile,
   updateSessionPushToken,
   userActiveConversationService,
@@ -136,4 +138,13 @@ export const getPublicProfilesController = async (c: Context) => {
   const profiles = await getPublicProfilesByIds({ userIds: body.userIds })
 
   return c.json({ profiles })
+}
+
+/** Prefix search over usernames for the search bar. */
+export const searchUsersController = async (c: Context) => {
+  const { query }: SearchUserByUsernameRequest = c.get("valid")
+
+  const users = await searchUsersByUsername({ username: query.username })
+
+  return c.json({ users })
 }

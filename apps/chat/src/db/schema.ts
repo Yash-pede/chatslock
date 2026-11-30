@@ -77,6 +77,8 @@ export const conversations = sqliteTable(
     lastMessageId: text("lastMessageId"),
     lastMessagePreview: text("lastMessagePreview"),
     lastMessageAt: integer("lastMessageAt"),
+    lastPeerReadId: text("last_peer_read_id"),
+    lastPeerReadAt: integer("last_peer_read_at"),
     position: integer("position").notNull(),
     starred: integer({ mode: "boolean" }).notNull().default(false),
   },

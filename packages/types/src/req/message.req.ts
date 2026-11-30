@@ -26,6 +26,7 @@ export const MESSAGE_EVENT = {
   edit: "message.edit",
   delete: "message.delete",
   typing: "message.typing",
+  read: "message.read",
 } as const
 export type MessageEvent = (typeof MESSAGE_EVENT)[keyof typeof MESSAGE_EVENT]
 
@@ -59,6 +60,13 @@ export const deleteMessageData = z.strictObject({
 /** Ephemeral typing state; the Lambda validates `userId` against the caller. */
 export const TYPING_STATUS = ["START", "STOP"] as const
 export type TypingStatus = (typeof TYPING_STATUS)[number]
+
+/** Read receipt: only the message sequence being marked as read. */
+export const messageReadData = z.strictObject({
+  messageId: messageIdSchema,
+  userId: z.string(),
+})
+export type MessageReadData = z.infer<typeof messageReadData>
 
 export const messageTypingData = z.strictObject({
   userId,
@@ -138,6 +146,7 @@ export const messagePublishEnvelopeSchema = z.discriminatedUnion("eventType", [
   z.strictObject({ eventType: z.literal(MESSAGE_EVENT.edit), data: editMessageData }),
   z.strictObject({ eventType: z.literal(MESSAGE_EVENT.delete), data: deleteMessageData }),
   z.strictObject({ eventType: z.literal(MESSAGE_EVENT.typing), data: messageTypingData }),
+  z.strictObject({ eventType: z.literal(MESSAGE_EVENT.read), data: messageReadData }),
 ])
 export type MessagePublishPayload = z.infer<typeof messagePublishEnvelopeSchema>
 
@@ -147,6 +156,13 @@ export const messageTypingEventSchema = z.strictObject({
   data: messageTypingData,
 })
 export type MessageTypingEvent = z.infer<typeof messageTypingEventSchema>
+
+/** Broadcast shape of a read receipt (the peer reads up to this message). */
+export const messageReadEventSchema = z.strictObject({
+  eventType: z.literal(MESSAGE_EVENT.read),
+  data: messageReadData,
+})
+export type MessageReadEvent = z.infer<typeof messageReadEventSchema>
 
 export type SendMessageReq = z.infer<typeof sendMessageReq>
 export type EditMessageReq = z.infer<typeof editMessageReq>

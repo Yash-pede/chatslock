@@ -5,6 +5,7 @@ import {
   messageCreatedEventSchema,
   messageDeletedAckSchema,
   messageEditedAckSchema,
+  messageReadEventSchema,
   messageTypingEventSchema,
   messageUpdatedEventSchema,
   type DeleteMessageData,
@@ -40,6 +41,7 @@ export interface MessageEventHandlers {
   onUpdated: (message: Message) => void
   onDeleted: (event: { uid: string; messageId: string; conversationId: string }) => void
   onTyping: (event: MessageTypingData) => void
+  onRead: (event: { userId: string; messageId: string }) => void
 }
 
 /**
@@ -93,6 +95,15 @@ export function useMessagesApi(conversationId: string, currentUserId: string | n
         })
       },
 
+      /** Marks the conversation read up to `messageId`. */
+      read: (messageId: string) => {
+        if (!currentUserId) return Promise.resolve()
+        return publishMessage({
+          eventType: MESSAGE_EVENT.read,
+          data: { userId: currentUserId, messageId },
+        })
+      },
+
       /** History is HTTP now; only live traffic stays on the channel. */
       list: (input: ListMessagesInput): Promise<MessagePage> => conversationsApi.getMessages(input),
     }
@@ -127,6 +138,9 @@ export function useMessagesApi(conversationId: string, currentUserId: string | n
 
         const deleted = messageDeletedAckSchema.safeParse(event)
         if (deleted.success) handlers.onDeleted(deleted.data.data)
+
+        const read = messageReadEventSchema.safeParse(event)
+        if (read.success) handlers.onRead(read.data.data)
       }),
     [subscribe, channel],
   )

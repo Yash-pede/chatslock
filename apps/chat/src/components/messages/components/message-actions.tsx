@@ -90,7 +90,7 @@ export function MessageActions({
 
   return (
     <View
-      className="flex-row items-center justify-between border-b border-border px-2 py-2"
+      className="flex-row items-center justify-between border-b border-border px-2 py-2 bg-background"
       style={{ zIndex: 30 }}
     >
       <View className="flex-row items-center gap-2">

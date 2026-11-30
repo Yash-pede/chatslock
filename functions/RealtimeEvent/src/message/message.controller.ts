@@ -2,15 +2,22 @@ import type { AppSyncEventsPublishEvent } from "@aws-lambda-powertools/event-han
 import { parseOrThrow } from "@repo/api/utils"
 import {
   MESSAGE_ACK_EVENT_TYPE,
+  MESSAGE_EVENT,
   messageCreatedEventSchema,
   messageDeletedAckSchema,
   messageEditedAckSchema,
+  messageReadEventSchema,
   type DeleteMessageReq,
   type EditMessageReq,
   type SendMessageReq,
 } from "@repo/types/req"
 import { identityOf } from "../identity"
-import { deleteMessageService, editMessageService, sendMessageService } from "./message.service"
+import {
+  deleteMessageService,
+  editMessageService,
+  readMessageService,
+  sendMessageService,
+} from "./message.service"
 
 const clientIdOf = (data: { clientId?: string }) =>
   data.clientId ? { clientId: data.clientId } : {}
@@ -54,5 +61,23 @@ export const deleteMessageController = async (
   return parseOrThrow(messageDeletedAckSchema, {
     eventType: MESSAGE_ACK_EVENT_TYPE.deleted,
     data: { ...result, ...clientIdOf(target) },
+  })
+}
+
+export const readMessageController = async (
+  data: { conversationId: string; messageId: string },
+  event: AppSyncEventsPublishEvent,
+) => {
+  const { userId } = identityOf(event)
+
+  const result = await readMessageService({
+    readerId: userId,
+    conversationId: data.conversationId,
+    messageId: data.messageId,
+  })
+
+  return parseOrThrow(messageReadEventSchema, {
+    eventType: MESSAGE_EVENT.read,
+    data: { userId, messageId: result.messageId },
   })
 }

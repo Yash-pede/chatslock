@@ -8,7 +8,6 @@ import {
   MessagesSquare,
   Pin,
   PinOff,
-  Search,
 } from "lucide-react-native"
 import { Modal, Pressable, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -49,7 +48,6 @@ export function ConversationHeader({
   const insets = useSafeAreaInsets()
   const [menuOpen, setMenuOpen] = useState(false)
   const [headerHeight, setHeaderHeight] = useState(0)
-  const [, setIsSearching] = useState(false)
   const closeMenu = () => setMenuOpen(false)
   const statusLabel = typing
     ? "typing…"
@@ -64,7 +62,7 @@ export function ConversationHeader({
 
   return (
     <View
-      className="flex-row items-center gap-2 border-b border-border px-2 py-2"
+      className="flex-row items-center gap-2 border-b border-border px-2 py-2 bg-background"
       onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
     >
       <Pressable
@@ -95,16 +93,6 @@ export function ConversationHeader({
             {statusLabel}
           </Text>
         </View>
-      </Pressable>
-
-      <Pressable
-        onPress={() => setIsSearching((s) => !s)}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel="Search options"
-        className="h-10 w-10 items-center justify-center rounded-full active:bg-secondary"
-      >
-        <Search size={24} color={colors.foreground} />
       </Pressable>
 
       <Pressable

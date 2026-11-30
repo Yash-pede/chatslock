@@ -8,6 +8,7 @@ import {
   getConversationMessagesSchema,
   getDirectConversationSchema,
   getMessageSchema,
+  getPeerReadSchema,
   mediaUploadPresignUrlSchema,
 } from "@repo/types/req"
 import { validateWithZod } from "@repo/api/req"
@@ -17,6 +18,7 @@ import {
   getDirectConversationController,
   getMediaUploadPresignedUrlController,
   getMessageController,
+  getPeerReadController,
   listMessagesController,
 } from "./conversatinos.controller"
 
@@ -34,6 +36,7 @@ app.use(withAuth)
 app.get("/chat", validateWithZod(getChatPageConversationSchema), chatPageConversationsController)
 app.get("/messages", validateWithZod(getConversationMessagesSchema), listMessagesController)
 app.get("/message", validateWithZod(getMessageSchema), getMessageController)
+app.get("/peer-read", validateWithZod(getPeerReadSchema), getPeerReadController)
 
 app.get("/direct", validateWithZod(getDirectConversationSchema), getDirectConversationController)
 

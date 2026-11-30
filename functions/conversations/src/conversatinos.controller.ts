@@ -5,6 +5,7 @@ import type {
   GetConversationMessagesRequest,
   GetDirectConversationRequest,
   GetMessageRequest,
+  GetPeerReadRequest,
   MediaUploadPresignUrlRequest,
 } from "@repo/types/req"
 import {
@@ -13,6 +14,7 @@ import {
   getDirectConversationService,
   getMediaUploadPresignedUrl,
   getMessageService,
+  getPeerReadService,
   listMessagesService,
 } from "./conversatinos.service"
 
@@ -48,6 +50,17 @@ export const getMessageController = async (c: Context) => {
     userId: c.get("userId"),
     conversationId: query.conversationId,
     uid: query.uid,
+  })
+
+  return c.json(resp)
+}
+
+export const getPeerReadController = async (c: Context) => {
+  const { query }: GetPeerReadRequest = c.get("valid")
+
+  const resp = await getPeerReadService({
+    userId: c.get("userId"),
+    conversationId: query.conversationId,
   })
 
   return c.json(resp)

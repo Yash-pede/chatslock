@@ -11,9 +11,22 @@ export const userSearchSchema = baseSchema.extend({
   }),
 })
 
+/** `GET /api/users/search?username=…` — prefix search for the search bar. */
+export const searchUserByUsernameReq = baseSchema.extend({
+  query: z.strictObject({
+    username: z.string().min(1).max(20),
+  }),
+})
+export type SearchUserByUsernameRequest = z.infer<typeof searchUserByUsernameReq>
+
 export const userOnboardingSchema = baseSchema.extend({
   body: z.strictObject({
-    username: username.toLowerCase(),
+    username: username
+      .toLowerCase()
+      .regex(
+        /^[a-z0-9_]+$/,
+        "Username can only contain lowercase letters, numbers and underscores",
+      ),
     fullName,
     phone,
     // The shared /u/<username> link carries the inviter's username, not id.

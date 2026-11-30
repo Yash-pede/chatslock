@@ -23,6 +23,7 @@ import { assertCanSubscribeToUser, assertOwnUserChannel, userIdFromChannel } fro
 import {
   deleteMessageController,
   editMessageController,
+  readMessageController,
   sendMessageController,
 } from "./message/message.controller"
 
@@ -98,6 +99,8 @@ const handleConversationPublish: PublishHandler = async (payload, event) => {
           throw new UnauthorizedException("Typing userId must match the caller")
         }
         return message
+      case MESSAGE_EVENT.read:
+        return await readMessageController({ conversationId, ...message.data }, event)
     }
   } catch (error) {
     logger.error(`${eventType} failed`, { error })

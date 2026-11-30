@@ -9,7 +9,9 @@ import {
   Pressable,
   StyleSheet,
   TouchableWithoutFeedback,
+  ImageBackground,
   View,
+  useColorScheme,
 } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import {
@@ -85,6 +87,7 @@ const keyExtractor = (item: ChatMessage) => item.pendingId ?? item.uid
 
 export default function ConversationScreen() {
   const colors = useThemeColors()
+  const dark = useColorScheme() === "dark"
   const insets = useSafeAreaInsets()
   const { toast } = useToast()
   const { download } = useDocumentDownload()
@@ -118,6 +121,7 @@ export default function ConversationScreen() {
     notifyTyping,
     editMessage,
     deleteMessage,
+    dateSeparators,
   } = useConversationMessages(conversationId, user?.userId ?? null)
 
   const { listRef, awayFromBottom, onScroll, scrollToBottom, onLoad } =
@@ -504,6 +508,8 @@ export default function ConversationScreen() {
         />
       )
 
+      const separator = dateSeparators.get(item.uid)
+
       const replyable =
         !item.isSystem &&
         !item.isDeleted &&
@@ -514,8 +520,20 @@ export default function ConversationScreen() {
         <View
           style={[styles.row, selectedIds.has(item.uid) && { backgroundColor: colors.secondary }]}
         >
-          {replyable && !selectionActive ? (
-            <SwipeToReply onReply={() => startReply(item)}>{bubble}</SwipeToReply>
+          {separator ? (
+            <View className="items-center py-2">
+              <View className="rounded-full bg-secondary px-3 py-1">
+                <Text variant="small" className="font-normal text-muted-foreground">
+                  {separator}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
+          {replyable ? (
+            <SwipeToReply enabled={!selectionActive} onReply={() => startReply(item)}>
+              {bubble}
+            </SwipeToReply>
           ) : (
             bubble
           )}
@@ -532,6 +550,7 @@ export default function ConversationScreen() {
       selectedIds,
       selectionActive,
       startReply,
+      dateSeparators,
     ],
   )
 
@@ -561,6 +580,20 @@ export default function ConversationScreen() {
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} disabled={!Keyboard.isVisible()}>
         <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+          {/* Chat wallpaper behind the list (below the status bar); dimmed in
+              dark mode like WhatsApp. */}
+          <View
+            className="pointer-events-none absolute inset-x-0 bottom-0 overflow-hidden"
+            style={{ top: insets.top }}
+          >
+            <ImageBackground
+              source={require("../../../assets/files/chat_bg.jpg")}
+              resizeMode="repeat"
+              imageStyle={{ transform: [{ scale: 2.6 }] }}
+              className={`h-full w-full ${dark ? "opacity-5" : "opacity-20"}`}
+            />
+          </View>
+
           {selectionActive ? (
             <MessageActions
               count={selectedCount}
