@@ -19,7 +19,7 @@ import { useToast } from "@repo/ui"
 import { conversationsApi, uploadMediaToBucket } from "@/api/conversations.api"
 import { useMessagesApi } from "@/api/messages.api"
 import { useRealtime } from "@/context/RealtimeContext"
-import { playMessageFeedback, playMessageHaptic } from "@/lib/message-feedback"
+import { playMessageFeedback } from "@/lib/message-feedback"
 import {
   cacheMessages,
   cacheOptimisticMessage,
@@ -396,7 +396,6 @@ export function useConversationMessages(
   const watchDelivery = useCallback(
     (clientId: string) => {
       setTimeout(() => {
-        playMessageHaptic("error")
         void failPendingMessage(db, clientId).catch((error) => {
           console.warn("[db] failed to mark message failed", error)
         })
@@ -954,7 +953,6 @@ export function useConversationMessages(
     (text: string, replyTo?: string): boolean => {
       if (!text || !currentUserId) return false
       if (!online) {
-        playMessageHaptic("warning")
         toast({
           title: "You're offline",
           description: "Connect to the internet to send messages.",
@@ -964,7 +962,7 @@ export function useConversationMessages(
       }
 
       if (jumpWindow) exitJump()
-      playMessageFeedback("sent", false)
+      playMessageFeedback("sent")
       const clientId = newClientId()
       const now = Date.now()
       const optimistic: Message = {
@@ -999,7 +997,6 @@ export function useConversationMessages(
           })
           watchDelivery(clientId)
         } catch {
-          playMessageHaptic("error")
           await failPendingMessage(db, clientId).catch((error) => {
             console.warn("[db] failed to mark message failed", error)
           })
@@ -1027,7 +1024,6 @@ export function useConversationMessages(
     (media: PickedMedia, replyTo?: string) => {
       if (!media || !currentUserId) return
       if (!online) {
-        playMessageHaptic("warning")
         toast({
           title: "You're offline",
           description: "Connect to the internet to send files.",
@@ -1037,7 +1033,7 @@ export function useConversationMessages(
       }
 
       if (jumpWindow) exitJump()
-      playMessageFeedback("sent", false)
+      playMessageFeedback("sent")
       const contentType = normalizeMediaContentType(media.fileName, media.mimeType)
       if (!contentType) {
         toast({ title: "File type not supported", variant: "destructive" })
@@ -1108,7 +1104,6 @@ export function useConversationMessages(
           await removeLocalMediaFile(media.uri)
           watchDelivery(clientId)
         } catch {
-          playMessageHaptic("error")
           toast({ title: "Could not send the file", variant: "destructive" })
           await failPendingMessage(db, clientId).catch(() => undefined)
         }
@@ -1132,7 +1127,6 @@ export function useConversationMessages(
     (audio: RecordedAudio & { fileName: string; mimeType: string }, replyTo?: string) => {
       if (!audio?.uri || !currentUserId) return
       if (!online) {
-        playMessageHaptic("warning")
         toast({
           title: "You're offline",
           description: "Connect to the internet to send voice messages.",
@@ -1153,7 +1147,7 @@ export function useConversationMessages(
 
       const sizeBytes = Math.max(audio.sizeBytes, 1)
       if (jumpWindow) exitJump()
-      playMessageFeedback("sent", false)
+      playMessageFeedback("sent")
       const clientId = newClientId()
       const now = Date.now()
       const optimistic: Message = {
@@ -1214,7 +1208,6 @@ export function useConversationMessages(
           await removeLocalMediaFile(audio.uri)
           watchDelivery(clientId)
         } catch {
-          playMessageHaptic("error")
           toast({ title: "Could not send the audio", variant: "destructive" })
           await failPendingMessage(db, clientId).catch(() => undefined)
         }
@@ -1239,7 +1232,6 @@ export function useConversationMessages(
       const text = message.text
       if (message.type !== "TEXT" || !text) return
       if (!online) {
-        playMessageHaptic("warning")
         toast({
           title: "You're offline",
           description: "Connect to the internet to send messages.",
@@ -1249,7 +1241,7 @@ export function useConversationMessages(
       }
 
       if (jumpWindow) exitJump()
-      playMessageFeedback("sent", false)
+      playMessageFeedback("sent")
       const clientId = newClientId()
       const now = Date.now()
       const optimistic: Message = {
@@ -1284,7 +1276,6 @@ export function useConversationMessages(
           })
           watchDelivery(clientId)
         } catch {
-          playMessageHaptic("error")
           await failPendingMessage(db, clientId).catch(() => undefined)
         }
       })()
@@ -1297,7 +1288,6 @@ export function useConversationMessages(
       const text = body.trim()
       if (!text || text === message.text || text.length > MAX_MESSAGE_LENGTH) return
       if (!online) {
-        playMessageHaptic("warning")
         toast({
           title: "You're offline",
           description: "Connect to the internet to edit messages.",
@@ -1306,7 +1296,6 @@ export function useConversationMessages(
         return
       }
       if (Date.now() - message.createdAt > MESSAGE_ACTION_WINDOW_MS) {
-        playMessageHaptic("warning")
         toast({
           title: "Edit window expired",
           description: "Messages can only be edited within 15 minutes of sending.",
@@ -1330,7 +1319,6 @@ export function useConversationMessages(
         .edit({ conversationId, uid: message.uid, body: text, clientId: newClientId() })
         .catch(() => {
           if (!pendingMutations.current.has(message.uid)) return
-          playMessageHaptic("error")
           settleMutation(message.uid)
           void updateCachedMessageBody(db, message.uid, previous).catch(() => undefined)
           toast({ title: "Could not edit the message", variant: "destructive" })
@@ -1342,7 +1330,6 @@ export function useConversationMessages(
   const deleteMessage = useCallback(
     (message: ChatMessage) => {
       if (!online) {
-        playMessageHaptic("warning")
         toast({
           title: "You're offline",
           description: "Connect to the internet to delete messages.",
@@ -1351,7 +1338,6 @@ export function useConversationMessages(
         return
       }
       if (Date.now() - message.createdAt > MESSAGE_ACTION_WINDOW_MS) {
-        playMessageHaptic("warning")
         toast({
           title: "Delete window expired",
           description: "Messages can only be deleted within 15 minutes of sending.",
@@ -1384,7 +1370,6 @@ export function useConversationMessages(
           })
         } catch {
           if (!pendingMutations.current.has(message.uid)) return
-          playMessageHaptic("error")
           settleMutation(message.uid)
           if (snapshot) {
             await restoreCachedMessage(db, snapshot).catch((error) => {

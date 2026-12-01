@@ -1,5 +1,6 @@
 import React from "react"
 import { View, Text as RNText } from "react-native"
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Check, CheckCheck, CornerUpRight, Pin } from "lucide-react-native"
 import { cn } from "../lib/utils"
@@ -41,6 +42,8 @@ export interface ChatBubbleProps
   isForwarded?: boolean
   /** Quoted message block rendered above the content (replies). */
   replyPreview?: React.ReactNode
+  /** When set, briefly tints the bubble background (reply-jump highlight). */
+  highlightColor?: string
 }
 
 /** AniUI chat bubble: sent (primary, right) and received (secondary, left). */
@@ -54,6 +57,7 @@ export function ChatBubble({
   starred = false,
   isForwarded = false,
   replyPreview,
+  highlightColor,
   ...props
 }: ChatBubbleProps) {
   const isSent = variant === "sent"
@@ -114,6 +118,15 @@ export function ChatBubble({
             ) : null
           ) : null}
         </View>
+      ) : null}
+      {highlightColor ? (
+        <Animated.View
+          pointerEvents="none"
+          entering={FadeIn.duration(150)}
+          exiting={FadeOut.duration(450)}
+          className="absolute inset-0 rounded-2xl"
+          style={{ backgroundColor: highlightColor }}
+        />
       ) : null}
     </View>
   )

@@ -43,7 +43,8 @@ function UserResultRow({
 }: {
   profile: ConversationUserProfileWithStatus
   onPress: (profile: ConversationUserProfileWithStatus) => void
-}) {  const colors = useThemeColors()
+}) {
+  const colors = useThemeColors()
   const name = profile.fullName || profile.username
 
   return (

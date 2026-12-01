@@ -6,7 +6,6 @@ import { Ban, FileText, Pause, Play, WifiOff } from "lucide-react-native"
 import { ChatBubble, Spinner, Text, Waveform, cn, useThemeColors } from "@repo/ui"
 import { useRealtime } from "@/context/RealtimeContext"
 import { DownloadButton } from "./download-button"
-import { HighlightOverlay } from "./message-highlight"
 import { LinkifiedText } from "./linkified-text"
 import { MediaOfflinePlaceholder } from "./media-offline-placeholder"
 import { useReplyMessage } from "../hooks/use-reply-message"
@@ -39,6 +38,7 @@ function AudioBubble({
   starred = false,
   isForwarded = false,
   replyPreview,
+  highlightColor,
 }: {
   voice: { url: string; durationSeconds: number; waveform: number[] }
   tint: string
@@ -51,6 +51,7 @@ function AudioBubble({
   starred?: boolean
   isForwarded?: boolean
   replyPreview?: React.ReactNode
+  highlightColor?: string
 }) {
   const remote = voice.url.startsWith("http")
   const player = useAudioPlayer(remote && !online ? null : voice.url ? { uri: voice.url } : null)
@@ -76,6 +77,7 @@ function AudioBubble({
         starred={starred}
         isForwarded={isForwarded}
         replyPreview={replyPreview}
+        highlightColor={highlightColor}
         className={cn("w-[62%] max-w-[66%]", failedClass)}
       >
         <View className="flex-row items-center gap-2.5">
@@ -104,6 +106,7 @@ function AudioBubble({
       starred={starred}
       isForwarded={isForwarded}
       replyPreview={replyPreview}
+      highlightColor={highlightColor}
       className={cn("w-[62%] max-w-[66%]", failedClass)}
     >
       <View className="flex-row items-center gap-2.5">
@@ -275,6 +278,12 @@ export const MessageBubble = memo(function MessageBubble({
   const failed = message.status === "failed"
   const failedClass = failed ? "border border-destructive/60 bg-destructive/10" : undefined
 
+  const highlightColor = highlighted
+    ? message.isMine
+      ? `${colors.primaryForeground}40`
+      : `${colors.primary}30`
+    : undefined
+
   const reply = useReplyMessage(message.conversationId, message.replyTo)
   const replyBarColor = message.isMine ? colors.primaryForeground : colors.primary
   const replyQuote =
@@ -309,6 +318,7 @@ export const MessageBubble = memo(function MessageBubble({
           timestamp={time}
           status={message.status}
           starred={starred}
+          highlightColor={highlightColor}
           className={cn(failedClass)}
         >
           <View className="flex-row items-center gap-1.5">
@@ -347,6 +357,7 @@ export const MessageBubble = memo(function MessageBubble({
           starred={starred}
           isForwarded={message.isForwarded === true}
           replyPreview={replyQuote}
+          highlightColor={highlightColor}
           className={cn("p-1 px-1 pb-1.5", failedClass)}
         >
           <Pressable
@@ -391,6 +402,7 @@ export const MessageBubble = memo(function MessageBubble({
           starred={starred}
           isForwarded={message.isForwarded === true}
           replyPreview={replyQuote}
+          highlightColor={highlightColor}
           className={cn("p-1 px-1 pb-1.5", failedClass)}
         >
           <Pressable
@@ -425,6 +437,7 @@ export const MessageBubble = memo(function MessageBubble({
           starred={starred}
           isForwarded={message.isForwarded === true}
           replyPreview={replyQuote}
+          highlightColor={highlightColor}
           className={cn("w-[78%] max-w-[78%]", failedClass)}
         >
           <View className="flex-row items-center gap-3">
@@ -470,6 +483,7 @@ export const MessageBubble = memo(function MessageBubble({
           starred={starred}
           isForwarded={message.isForwarded === true}
           replyPreview={replyQuote}
+          highlightColor={highlightColor}
         />
       )
     }
@@ -482,6 +496,7 @@ export const MessageBubble = memo(function MessageBubble({
         starred={starred}
         isForwarded={message.isForwarded === true}
         replyPreview={replyQuote}
+        highlightColor={highlightColor}
         className={cn(failedClass)}
       >
         <LinkifiedText
@@ -496,19 +511,6 @@ export const MessageBubble = memo(function MessageBubble({
 
   const bubble = renderBubble()
 
-  // The highlight hugs the bubble, not the row: a self-aligned container keeps
-  // the tint overlay inside the bubble's own bounds. The overlay is a separate
-  // view with an explicit backgroundColor, so no class merging can swallow it.
-  const highlightTint = message.isMine ? `${colors.primaryForeground}40` : `${colors.primary}30`
-  const highlightedBubble = highlighted ? (
-    <View className={message.isMine ? "self-end" : "self-start"}>
-      {bubble}
-      <HighlightOverlay active color={highlightTint} />
-    </View>
-  ) : (
-    bubble
-  )
-
   if (failed && onRetry) {
     return (
       <View className="items-end">
@@ -518,14 +520,14 @@ export const MessageBubble = memo(function MessageBubble({
           accessibilityLabel="Message not sent. Tap to retry."
           className="active:opacity-70"
         >
-          {highlightedBubble}
+          {bubble}
         </Pressable>
         <Text className="me-1 mt-0.5 text-[10px] text-destructive">Not sent · tap to retry</Text>
       </View>
     )
   }
 
-  if (!onSelect || failed) return <View>{highlightedBubble}</View>
+  if (!onSelect || failed) return <View>{bubble}</View>
 
   return (
     <View>
@@ -537,7 +539,7 @@ export const MessageBubble = memo(function MessageBubble({
         accessibilityLabel="Select message"
         className="active:opacity-90"
       >
-        {highlightedBubble}
+        {bubble}
       </Pressable>
     </View>
   )

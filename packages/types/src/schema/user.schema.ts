@@ -24,10 +24,7 @@ export const username = z
   .toLowerCase()
   .min(3, "Username must be at least 3 characters")
   .max(20, "Username cannot exceed 20 characters")
-  .regex(
-    /^[a-z0-9_]+$/,
-    "Username can only contain lowercase letters, numbers and underscores",
-  )
+  .regex(/^[a-z0-9_]+$/, "Username can only contain lowercase letters, numbers and underscores")
 export const avatar = z.url("Invalid avatar URL format")
 export const phone = z.string().regex(/^\+\d{10,15}$/, "Invalid phone number")
 

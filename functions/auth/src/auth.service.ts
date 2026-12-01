@@ -1,6 +1,11 @@
 import { HTTPException } from "hono/http-exception"
 import { authDao, usersDao } from "@repo/api/dao"
-import { MAX_USER_SESSIONS, username as usernameSchema, type AuthClient, type RoleName } from "@repo/types/schema"
+import {
+  MAX_USER_SESSIONS,
+  username as usernameSchema,
+  type AuthClient,
+  type RoleName,
+} from "@repo/types/schema"
 
 export async function sendOtp(phone: string) {
   const username = await getOrCreateUserByPhone(phone)
