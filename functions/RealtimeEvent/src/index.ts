@@ -27,7 +27,7 @@ import {
   sendMessageController,
 } from "./message/message.controller"
 
-const { logger, metrics, tracer } = AWSManager
+const { logger, metrics } = AWSManager
 
 type PublishHandler = (payload: unknown, event: AppSyncEventsPublishEvent) => Promise<unknown>
 
@@ -65,7 +65,6 @@ const authorizeConversation = async (
     return { conversationId, userId }
   } catch (error) {
     logger.error(`Realtime ${operation} denied`, { channel, operation, error })
-    tracer.addErrorAsMetadata(error as Error)
     // The shared guard throws the API-layer error; AppSync denials must be an
     // UnauthorizedException so the resolver reports it as a rejection.
     throw error instanceof ApiException ? new UnauthorizedException(error.message) : error
@@ -80,8 +79,6 @@ const handleConversationPublish: PublishHandler = async (payload, event) => {
   const message = parsePayload(messagePublishEnvelopeSchema, payload)
   const { eventType } = message
 
-  const subsegment = tracer.getSegment()?.addNewSubsegment(`## ${eventType}`)
-  tracer.putAnnotation("operation", eventType)
   metrics.addDimension("operation", eventType)
   metrics.addMetric("RealtimeRequests", MetricUnit.Count, 1)
   const started = Date.now()
@@ -105,11 +102,9 @@ const handleConversationPublish: PublishHandler = async (payload, event) => {
     }
   } catch (error) {
     logger.error(`${eventType} failed`, { error })
-    tracer.addErrorAsMetadata(error as Error)
     throw error
   } finally {
     metrics.addMetric("RealtimeLatencyMs", MetricUnit.Milliseconds, Date.now() - started)
-    subsegment?.close()
   }
 }
 
@@ -167,7 +162,6 @@ app.onPublish("/user/*", async (payload, event) => {
     return message
   } catch (error) {
     logger.error("User status publish denied", { channel, error })
-    tracer.addErrorAsMetadata(error as Error)
     throw error
   }
 })
@@ -182,7 +176,6 @@ app.onSubscribe("/user/*", async (event) => {
     logger.info("User channel subscribed", { userId, channelUserId })
   } catch (error) {
     logger.error("User channel subscribe denied", { channel, error })
-    tracer.addErrorAsMetadata(error as Error)
     throw error
   }
 })
@@ -191,21 +184,15 @@ export const handler = async (event: unknown, context: Context) => {
   logger.addContext(context)
   logger.logEventIfEnabled(event)
 
-  // Annotations make the channel filterable in X-Ray without logging the payload.
   const channel = (event as { info?: { channel?: { path?: string } } })?.info?.channel?.path
-  if (channel) tracer.putAnnotation("channel", channel)
-
-  const subsegment = tracer.getSegment()?.addNewSubsegment("## pub/sub")
 
   try {
     return await app.resolve(event, context)
   } catch (error) {
     metrics.addMetric("RealtimeErrors", MetricUnit.Count, 1)
     logger.error("Realtime event failed", { error, channel })
-    tracer.addErrorAsMetadata(error as Error)
     throw error
   } finally {
-    subsegment?.close()
     AWSManager.flushMetrics()
   }
 }

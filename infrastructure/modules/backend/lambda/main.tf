@@ -78,9 +78,6 @@ module "realtime_lambda" {
   vpc_security_group_ids = [aws_security_group.api_lambda_sg.id]
   vpc_subnet_ids         = var.vpc_subnet_ids
 
-  # XRAY Tracking
-  tracing_mode = "Active"
-
   environment_variables = {
     AWS_LAMBDA_LOG_LEVEL = "INFO"
   }

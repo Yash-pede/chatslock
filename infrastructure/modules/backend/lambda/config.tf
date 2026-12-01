@@ -95,15 +95,6 @@ resource "aws_iam_role_policy" "api_lambda_policy" {
         Resource = ["*"]
       },
       {
-        Sid    = "Logging"
-        Effect = "Allow",
-        Action = [
-          "xray:PutTraceSegments",
-          "xray:PutTelemetryRecords"
-        ],
-        Resource = ["*"]
-      },
-      {
         Sid : "Appsync",
         Effect : "Allow",
         Action : [

@@ -1,6 +1,5 @@
 import { Logger } from "@aws-lambda-powertools/logger"
 import { Metrics } from "@aws-lambda-powertools/metrics"
-import { Tracer } from "@aws-lambda-powertools/tracer"
 import { CognitoIdentityProviderClient } from "@aws-sdk/client-cognito-identity-provider"
 import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-secrets-manager"
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb"
@@ -11,9 +10,9 @@ import Redis from "ioredis"
 type Secret = { id?: string; values?: Record<string, string> }
 
 /**
- * Powertools reads `POWERTOOLS_SERVICE_NAME`, `POWERTOOLS_METRICS_NAMESPACE`,
- * `POWERTOOLS_LOG_LEVEL` and `POWERTOOLS_TRACE_ENABLED` from the environment;
- * these fallbacks keep local invocations consistent with the deployed ones.
+ * Powertools reads `POWERTOOLS_SERVICE_NAME`, `POWERTOOLS_METRICS_NAMESPACE`
+ * and `POWERTOOLS_LOG_LEVEL` from the environment; these fallbacks keep local
+ * invocations consistent with the deployed ones.
  */
 const SERVICE_NAME = process.env.POWERTOOLS_SERVICE_NAME ?? "chat"
 const METRICS_NAMESPACE = process.env.POWERTOOLS_METRICS_NAMESPACE ?? "chat"
@@ -33,10 +32,6 @@ export class AWSManager {
   private static cache: Redis
 
   public static readonly logger = new Logger({
-    serviceName: SERVICE_NAME,
-  })
-
-  public static readonly tracer = new Tracer({
     serviceName: SERVICE_NAME,
   })
 
