@@ -21,16 +21,11 @@ export type SearchUserByUsernameRequest = z.infer<typeof searchUserByUsernameReq
 
 export const userOnboardingSchema = baseSchema.extend({
   body: z.strictObject({
-    username: username
-      .toLowerCase()
-      .regex(
-        /^[a-z0-9_]+$/,
-        "Username can only contain lowercase letters, numbers and underscores",
-      ),
+    username,
     fullName,
     phone,
     // The shared /u/<username> link carries the inviter's username, not id.
-    agentUsername: z.optional(username.toLowerCase()),
+    agentUsername: z.optional(username),
   }),
 })
 

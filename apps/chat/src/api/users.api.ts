@@ -85,6 +85,12 @@ export const usersApi = {
     return unwrap<{ profiles: ConversationUserProfileWithStatus[] }>(data).profiles
   },
 
+  /** `GET /api/users/search?username=` — prefix search over all public usernames. */
+  searchByUsername: async (username: string): Promise<ConversationUserProfileWithStatus[]> => {
+    const { data } = await apiClient.get("/api/users/search", { params: { username } })
+    return unwrap<{ users: ConversationUserProfileWithStatus[] }>(data).users
+  },
+
   /**
    * `POST /api/users/conversationMeta` — reports the conversation currently on
    * screen. CLOSED clears the server-side active conversation and publishes

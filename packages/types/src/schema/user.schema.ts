@@ -11,7 +11,23 @@ export const userId = z.string().regex(userIdRegex, "Invalid userId")
 export type UserId = z.infer<typeof userId>
 export const role = z.enum(ROLE_NAMES)
 export const fullName = str(3, 50)
-export const username = str(3, 20)
+
+/**
+ * Canonical username rule (Instagram-style): lowercase letters, numbers and
+ * underscores only, 3–20 chars. Input is trimmed and lowercased before the
+ * check, so "John_Doe" is accepted and stored as "john_doe"; emoji, spaces and
+ * any other symbols are rejected. Enforced everywhere a username is written.
+ */
+export const username = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "Username must be at least 3 characters")
+  .max(20, "Username cannot exceed 20 characters")
+  .regex(
+    /^[a-z0-9_]+$/,
+    "Username can only contain lowercase letters, numbers and underscores",
+  )
 export const avatar = z.url("Invalid avatar URL format")
 export const phone = z.string().regex(/^\+\d{10,15}$/, "Invalid phone number")
 

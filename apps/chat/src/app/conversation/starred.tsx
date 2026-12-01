@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
-import { router, useLocalSearchParams } from "expo-router"
-import { ChevronLeft, EllipsisVertical, PinOff } from "lucide-react-native"
+import { useLocalSearchParams } from "expo-router"
+import { EllipsisVertical, PinOff } from "lucide-react-native"
 import { FlashList, type ListRenderItem } from "@shopify/flash-list"
 import { Modal, Pressable, StyleSheet, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -11,6 +11,7 @@ import * as Clipboard from "expo-clipboard"
 import { unpinCachedMessage, unpinConversationMessages, useLocalDb } from "@/db"
 import { messages as messagesTable } from "@/db/schema"
 import { useProfile } from "@/context/profile/ProfileContext"
+import { AppHeader } from "@/components/app-header"
 import {
   cachedRowToChatMessage,
   MessageActions,
@@ -127,32 +128,22 @@ export default function StarredMessagesScreen() {
           onCancel={clearSelection}
         />
       ) : (
-        <View
-          className="flex-row items-center gap-2 border-b border-border px-2 py-2"
-          onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
-        >
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            className="h-10 w-10 items-center justify-center rounded-full active:bg-secondary"
-          >
-            <ChevronLeft size={24} color={colors.foreground} />
-          </Pressable>
-          <Text variant="large" numberOfLines={1} className="flex-1 text-base">
-            Pinned messages
-          </Text>
-          <Pressable
-            onPress={() => setMenuOpen(true)}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Pinned messages options"
-            className="h-10 w-10 items-center justify-center rounded-full active:bg-secondary"
-          >
-            <EllipsisVertical size={24} color={colors.foreground} />
-          </Pressable>
-
+        <>
+          <AppHeader
+            title="Pinned messages"
+            onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
+            right={
+              <Pressable
+                onPress={() => setMenuOpen(true)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Pinned messages options"
+                className="h-10 w-10 items-center justify-center rounded-full active:bg-secondary"
+              >
+                <EllipsisVertical size={24} color={colors.foreground} />
+              </Pressable>
+            }
+          />
           <Modal
             visible={menuOpen}
             transparent
@@ -189,7 +180,7 @@ export default function StarredMessagesScreen() {
               </View>
             </Pressable>
           </Modal>
-        </View>
+        </>
       )}
 
       <FlashList

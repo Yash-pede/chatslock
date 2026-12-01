@@ -95,6 +95,27 @@ function isContiguousRun(ids: number[], boundary: number, direction: "before" | 
   return ids.every((id, index) => id === boundary + delta * (index + 1))
 }
 
+/** Local-calendar day key, DST-safe (no millisecond arithmetic). */
+function dayKey(date: Date): string {
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+}
+
+/** "Today" / "Yesterday" / "Monday, 3 March" (year only when not this year). */
+function formatDateSeparator(date: Date): string {
+  const now = new Date()
+  if (dayKey(date) === dayKey(now)) return "Today"
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (dayKey(date) === dayKey(yesterday)) return "Yesterday"
+
+  return date.toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  })
+}
+
 const DELIVERY_TIMEOUT_MS = 10_000
 
 const RECENT_FETCH_WINDOW_MS = 3_000
@@ -280,27 +301,11 @@ export function useConversationMessages(
       })
   }, [rows, conversationId, currentUserId, jumpActive, peerLastReadId])
 
-  /** Local-calendar day key, DST-safe (no ms arithmetic). */
-  function dayKey(date: Date): string {
-    return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
-  }
-
-  /** "Today" / "Yesterday" / "Monday, 3 March" (year added only if not this year). */
-  function formatDateSeparator(date: Date): string {
-    const now = new Date()
-    if (dayKey(date) === dayKey(now)) return "Today"
-    const yesterday = new Date(now)
-    yesterday.setDate(yesterday.getDate() - 1)
-    if (dayKey(date) === dayKey(yesterday)) return "Yesterday"
-
-    return date.toLocaleDateString(undefined, {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-    })
-  }
-
+  /**
+   * uid → label for the first message of each local day, so the list can draw
+   * "Today" / "Yesterday" / "Monday, 3 March" separators between days. Kept out
+   * of `messages` so jump indices and paging stay aligned.
+   */
   const dateSeparators = useMemo(() => {
     const map = new Map<string, string>()
     let lastDay: string | null = null
@@ -312,7 +317,6 @@ export function useConversationMessages(
       map.set(message.uid, formatDateSeparator(date))
     }
     return map
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages])
 
   // Offline is not an error state: cached rows still render, and an empty
@@ -711,13 +715,16 @@ export function useConversationMessages(
           const ids = await nextCachedIds(jumpWindow.min, "before", RENDER_STEP).catch(
             () => [] as number[],
           )
-          // Gap-free adjacent run → reveal it; any hole or a boundary → fetch.
-          if (isContiguousRun(ids, jumpWindow.min, "before")) {
+          // Gap-free adjacent run → reveal it. Offline we also reveal any
+          // cached rows so local history stays browsable without the network.
+          if (isContiguousRun(ids, jumpWindow.min, "before") || (!online && ids.length > 0)) {
             setJumpWindow((window) =>
               window ? { min: ids[ids.length - 1], max: window.max } : window,
             )
             return
           }
+          // Offline with nothing cached (or a hole we cannot fill): stop here.
+          if (!online) return
 
           setLoadingOlder(true)
           try {
@@ -746,32 +753,26 @@ export function useConversationMessages(
         const lowestId = top ? Number(top.messageId) : NaN
         if (!Number.isFinite(lowestId)) return
 
-        // 1. Next RENDER_STEP older cached ids, newest first. Non-numeric rows
-        // are excluded: their CAST would otherwise collapse them to 0.
-        let contiguous = false
-        try {
-          const olderRows = await db
-            .select({ messageId: messagesTable.messageId })
-            .from(messagesTable)
-            .where(
-              and(
-                eq(messagesTable.conversationId, conversationId),
-                sql`${messagesTable.messageId} GLOB '[0-9]*'`,
-                sql`CAST(${messagesTable.messageId} AS INTEGER) < ${lowestId}`,
-              ),
-            )
-            .orderBy(sql`CAST(${messagesTable.messageId} AS INTEGER) DESC`)
-            .limit(RENDER_STEP)
+        // 1. Next RENDER_STEP older cached ids, newest first (numeric only).
+        const olderIds = await nextCachedIds(lowestId, "before", RENDER_STEP).catch(
+          () => [] as number[],
+        )
+        // A gap-free run starting right below the oldest rendered id. A short
+        // run at the cache boundary is still contiguous and revealable.
+        const contiguous =
+          olderIds.length > 0 && olderIds.every((id, index) => id === lowestId - 1 - index)
 
-          const olderIds = olderRows.map((row) => Number(row.messageId))
-          contiguous =
-            olderIds.length === RENDER_STEP &&
-            olderIds.every((id, index) => id === lowestId - 1 - index)
-        } catch (error) {
-          console.warn("[db] failed to check older messages", error)
+        // Offline we cannot fill gaps, so reveal whatever is cached. This is
+        // what lets an offline user scroll their whole local history even when
+        // the cache has holes or the older run is shorter than RENDER_STEP.
+        if (!online) {
+          if (olderIds.length > 0 || reachedStart) {
+            setVisibleCount((count) => count + RENDER_STEP)
+          }
+          return
         }
 
-        // 2. Contiguous cache — or the true start already reached, in which
+        // 2. Gap-free cached run — or the true start already reached, in which
         // case the remaining holes are server-side gaps: reveal locally.
         if (contiguous || reachedStart) {
           setVisibleCount((count) => count + RENDER_STEP)
@@ -803,7 +804,7 @@ export function useConversationMessages(
         loadingOlderRef.current = false
       }
     })()
-  }, [conversationId, db, fetchPage, messages, nextCachedIds, reachedStart, jumpWindow])
+  }, [conversationId, db, fetchPage, messages, nextCachedIds, reachedStart, jumpWindow, online])
 
   /**
    * Centers the conversation on the message with `uid`: resolves its sequence,
@@ -909,13 +910,16 @@ export function useConversationMessages(
         const ids = await nextCachedIds(jumpWindow.max, "after", RENDER_STEP).catch(
           () => [] as number[],
         )
-        // Gap-free adjacent run → reveal it; any hole or a boundary → fetch.
-        if (isContiguousRun(ids, jumpWindow.max, "after")) {
+        // Gap-free adjacent run → reveal it. Offline we reveal any cached rows
+        // so the newer side of a jump stays browsable without the network.
+        if (isContiguousRun(ids, jumpWindow.max, "after") || (!online && ids.length > 0)) {
           setJumpWindow((window) =>
             window ? { min: window.min, max: ids[ids.length - 1] } : window,
           )
           return
         }
+        // Offline with nothing cached (or a hole we cannot fill): stop here.
+        if (!online) return
 
         setLoadingOlder(true)
         const page = await fetchPage(String(jumpWindow.max), PAGE_SIZE, "after")
@@ -936,7 +940,7 @@ export function useConversationMessages(
         loadingOlderRef.current = false
       }
     })()
-  }, [db, fetchPage, jumpWindow, nextCachedIds])
+  }, [db, fetchPage, jumpWindow, nextCachedIds, online])
 
   /** Leaves jump mode and returns to the newest `RENDER_STEP` messages. */
   const exitJump = useCallback(() => {

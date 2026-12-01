@@ -1,6 +1,6 @@
 import { HTTPException } from "hono/http-exception"
 import { authDao, usersDao } from "@repo/api/dao"
-import { MAX_USER_SESSIONS, type AuthClient, type RoleName } from "@repo/types/schema"
+import { MAX_USER_SESSIONS, username as usernameSchema, type AuthClient, type RoleName } from "@repo/types/schema"
 
 export async function sendOtp(phone: string) {
   const username = await getOrCreateUserByPhone(phone)
@@ -195,6 +195,16 @@ export async function adminCreateUser(
   role: string,
   fullName?: string,
 ) {
+  // The public username has the Instagram-style charset rule; reject a bad one
+  // up front so we never create a Cognito user we then cannot profile.
+  const parsed = usernameSchema.safeParse(username)
+  if (!parsed.success) {
+    throw new HTTPException(400, {
+      message: parsed.error.issues[0]?.message ?? "Invalid username",
+    })
+  }
+  username = parsed.data
+
   const status = await authDao.getUserStatus({ cognitoUsername: username })
 
   // A leftover FORCE_CHANGE_PASSWORD user is a half-finished create (e.g. the
