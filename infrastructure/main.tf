@@ -96,6 +96,25 @@ module "main_site" {
   resource_name = local.name
 }
 
+module "dashboard" {
+  source = "./modules/backend/dashboard"
+
+  name              = local.name
+  aws_region        = var.aws_region
+  domain_name       = var.domain_name
+  metrics_namespace = "chat"
+  lambda_names = {
+    auth          = "auth"
+    users         = "users"
+    conversations = "conversations"
+    realtime      = "realtimeEvents"
+  }
+  api_gateway_id = split(":", module.backend_api_gateway.api_gateway_execution_arn)[5]
+  appsync_id     = module.appsync.appSyncId
+  dynamodb_table = "chat"
+  cache_name     = "chat-cache"
+}
+
 resource "aws_secretsmanager_secret" "auth_lambda_env" {
   name = "auth-lambdas/env"
 }

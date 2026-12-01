@@ -84,6 +84,7 @@ const handleConversationPublish: PublishHandler = async (payload, event) => {
   tracer.putAnnotation("operation", eventType)
   metrics.addDimension("operation", eventType)
   metrics.addMetric("RealtimeRequests", MetricUnit.Count, 1)
+  const started = Date.now()
 
   try {
     switch (message.eventType) {
@@ -106,6 +107,9 @@ const handleConversationPublish: PublishHandler = async (payload, event) => {
     logger.error(`${eventType} failed`, { error })
     tracer.addErrorAsMetadata(error as Error)
     throw error
+  } finally {
+    metrics.addMetric("RealtimeLatencyMs", MetricUnit.Milliseconds, Date.now() - started)
+    subsegment?.close()
   }
 }
 

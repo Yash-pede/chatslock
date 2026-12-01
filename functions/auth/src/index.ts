@@ -10,13 +10,14 @@ import {
 } from "./auth.controller"
 import { initiateOtpSchema, loginSchema, refreshOtpSchema, verifyOtpSchema } from "@repo/types/req"
 import { validateWithZod } from "@repo/api/req"
-import { apiErrorHandler, withResponse } from "@repo/api/utils"
+import { apiErrorHandler, withResponse, withTracing } from "@repo/api/utils"
 
 const app = new Hono({ strict: false }).basePath("/api/auth")
 
 // Same `{ ok, data }` envelope as the other services, and the shared error
 // handler so every failure lands in CloudWatch with method/path/status.
 app.use(withResponse)
+app.use(withTracing)
 
 app.post("/otp/request", validateWithZod(initiateOtpSchema), otpController)
 app.post("/otp/verify", validateWithZod(verifyOtpSchema), verifyOtpController)

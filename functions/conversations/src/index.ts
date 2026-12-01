@@ -1,7 +1,7 @@
 import { Hono } from "hono"
 import { handle } from "@hono/aws-lambda"
 import type { ApiGatewayRequestContextV2, LambdaContext, LambdaEvent } from "@hono/aws-lambda"
-import { apiErrorHandler, withAuth, withResponse } from "@repo/api/utils"
+import { apiErrorHandler, withAuth, withResponse, withTracing } from "@repo/api/utils"
 import {
   createDirectConversationSchema,
   getChatPageConversationSchema,
@@ -31,6 +31,7 @@ type Bindings = {
 const app = new Hono<{ Bindings: Bindings }>({ strict: false }).basePath("/api/conversations")
 
 app.use(withResponse)
+app.use(withTracing)
 app.use(withAuth)
 
 app.get("/chat", validateWithZod(getChatPageConversationSchema), chatPageConversationsController)

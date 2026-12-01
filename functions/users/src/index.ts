@@ -28,7 +28,7 @@ import {
   userConversationController,
 } from "./users.controller"
 import type { ApiGatewayRequestContextV2, LambdaContext, LambdaEvent } from "@hono/aws-lambda"
-import { apiErrorHandler, withAuth, withResponse } from "@repo/api/utils"
+import { apiErrorHandler, withAuth, withResponse, withTracing } from "@repo/api/utils"
 
 type Bindings = {
   event: LambdaEvent
@@ -39,6 +39,7 @@ type Bindings = {
 const app = new Hono<{ Bindings: Bindings }>({ strict: false }).basePath("/api/users")
 
 app.use(withResponse)
+app.use(withTracing)
 app.use(withAuth)
 
 app.post("/onboarding", validateWithZod(userOnboardingSchema), onboardingController)
