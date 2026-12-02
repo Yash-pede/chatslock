@@ -68,7 +68,7 @@ export function ChatBubble({
 
   return (
     <View className={cn(bubbleVariants({ variant }), radius.surface, className)} {...props}>
-      {/*{isForwarded ? (
+      {isForwarded ? (
         <View className="mb-0.5 flex-row items-center gap-1">
           <CornerUpRight size={12} color={forwardedColor} />
           <RNText
@@ -80,7 +80,7 @@ export function ChatBubble({
             Forwarded
           </RNText>
         </View>
-      ) : null}*/}
+      ) : null}
       {replyPreview}
       {typeof children === "string" ? (
         <RNText className={cn(textVariants({ variant }), textClassName)}>{children}</RNText>

@@ -80,6 +80,9 @@ const styles = StyleSheet.create({
 /** Hard cap on multi-select so a forward request can never be unbounded. */
 const MAX_MESSAGE_SELECTION = 50
 
+/** Above this many selected messages the Delete action is hidden. */
+const MAX_DELETE_BATCH = 50
+
 // Prefer `pendingId`: it stays the same before and after the server ack, so a
 // just-sent row is reused instead of remounted (which would jump the list and
 // reload the image).
@@ -243,6 +246,10 @@ export default function ConversationScreen() {
   const [selectedAt, setSelectedAt] = useState<number | null>(null)
   const [editTarget, setEditTarget] = useState<ChatMessage | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ChatMessage | null>(null)
+  /** Messages queued for bulk delete (multi-select). */
+  const [deleteBatch, setDeleteBatch] = useState<ChatMessage[] | null>(null)
+  /** Snapshot of selected messages by uid, independent of the render window. */
+  const [selectedMessages, setSelectedMessages] = useState<Map<string, ChatMessage>>(new Map())
   /** Message being replied to via swipe; shown above the composer. */
   const [replyTarget, setReplyTarget] = useState<ChatMessage | null>(null)
 
@@ -266,7 +273,7 @@ export default function ConversationScreen() {
       db
         .select({ pinned: messagesTable.pinned })
         .from(messagesTable)
-        .where(eq(messagesTable.messageId, singleSelectedId ?? "")),
+        .where(eq(messagesTable.uid, singleSelectedId ?? "")),
     [db, singleSelectedId],
   )
   const { data: selectedStarredRows } = useLiveQuery(selectedStarredQuery, [selectedStarredQuery])
@@ -338,6 +345,11 @@ export default function ConversationScreen() {
       if (selectedIds.has(message.uid)) {
         const next = new Set(selectedIds)
         next.delete(message.uid)
+        setSelectedMessages((current) => {
+          const copy = new Map(current)
+          copy.delete(message.uid)
+          return copy
+        })
         setSelectedIds(next)
         if (next.size === 0) setSelectedAt(null)
         return
@@ -352,6 +364,7 @@ export default function ConversationScreen() {
       }
 
       if (selectedIds.size === 0) setSelectedAt(Date.now())
+      setSelectedMessages((current) => new Map(current).set(message.uid, message))
       setSelectedIds(new Set(selectedIds).add(message.uid))
     },
     [selectedIds, toast],
@@ -360,6 +373,7 @@ export default function ConversationScreen() {
   const clearSelection = useCallback(() => {
     // Bail out with the same references when nothing is selected, so the
     // focus-time cleanup below never causes a pointless re-render.
+    setSelectedMessages(new Map())
     setSelectedIds((current) => (current.size > 0 ? new Set() : current))
     setSelectedAt((current) => (current !== null ? null : current))
   }, [])
@@ -396,15 +410,27 @@ export default function ConversationScreen() {
     })
   }, [clearSelection, download, mediaToDownload, toast])
 
-  const canDelete = Boolean(
-    selectedMessage &&
-    selectedMessage.isMine &&
-    !selectedMessage.isDeleted &&
-    !selectedMessage.isSystem &&
-    selectedMessage.status !== "failed" &&
-    selectedAt !== null &&
-    selectedAt - selectedMessage.createdAt <= MESSAGE_ACTION_WINDOW_MS,
-  )
+  // Multi-select delete: allowed only when every selected message is deletable
+  // and the batch is within the cap. Uses the selection snapshot so messages
+  // that scrolled out of the render window are still considered.
+  const deletableMessages = useMemo(() => {
+    if (selectedAt === null) return [] as ChatMessage[]
+    return [...selectedIds]
+      .map((uid) => selectedMessages.get(uid))
+      .filter(
+        (message): message is ChatMessage =>
+          !!message &&
+          message.isMine &&
+          !message.isDeleted &&
+          !message.isSystem &&
+          message.status !== "failed" &&
+          selectedAt - message.createdAt <= MESSAGE_ACTION_WINDOW_MS,
+      )
+  }, [selectedIds, selectedAt, selectedMessages])
+  const canDeleteSelection =
+    selectedIds.size > 0 &&
+    selectedIds.size <= MAX_DELETE_BATCH &&
+    deletableMessages.length === selectedIds.size
 
   const toggleStar = useCallback(() => {
     if (!user?.userId) return
@@ -432,9 +458,10 @@ export default function ConversationScreen() {
       pathname: "/forward",
       params: {
         ids: JSON.stringify([...selectedIds]),
+        conversationId: conversationId,
       },
     })
-  }, [selectedIds])
+  }, [selectedIds, conversationId])
 
   // Presence + last activity for the header, refreshed when the screen gains focus.
   useFocusEffect(
@@ -600,7 +627,7 @@ export default function ConversationScreen() {
               canCopy={canCopy}
               canDownload={canDownload}
               canEdit={canEdit}
-              canDelete={canDelete}
+              canDelete={canDeleteSelection}
               starred={isMessageStarred}
               onCopy={copySelected}
               onDownload={downloadSelected}
@@ -610,8 +637,13 @@ export default function ConversationScreen() {
                 clearSelection()
               }}
               onDelete={() => {
-                setDeleteTarget(selectedMessage)
-                clearSelection()
+                if (selectedIds.size > 1) {
+                  setDeleteBatch(deletableMessages)
+                  clearSelection()
+                } else {
+                  setDeleteTarget(selectedMessage)
+                  clearSelection()
+                }
               }}
               onForward={forwardSelected}
               onCancel={clearSelection}
@@ -696,16 +728,23 @@ export default function ConversationScreen() {
           <MessageComposer
             onSend={(text) => {
               const result = send(text, replyTarget?.uid)
-              if (result !== false) setReplyTarget(null)
+              if (result !== false) {
+                setReplyTarget(null)
+                // The optimistic row is about to be cached; jump to the newest
+                // position now instead of waiting for the live query to update.
+                scrollToBottom(true)
+              }
               return result
             }}
             onSendMedia={(media) => {
               sendMedia(media, replyTarget?.uid)
               setReplyTarget(null)
+              scrollToBottom(true)
             }}
             onSendAudio={(audio) => {
               sendAudio(audio, replyTarget?.uid)
               setReplyTarget(null)
+              scrollToBottom(true)
             }}
             onTyping={notifyTyping}
           />
@@ -742,6 +781,36 @@ export default function ConversationScreen() {
                   onPress={() => {
                     if (deleteTarget) deleteMessage(deleteTarget)
                     setDeleteTarget(null)
+                  }}
+                >
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <AlertDialog
+            open={deleteBatch !== null}
+            onOpenChange={(open) => {
+              if (!open) setDeleteBatch(null)
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete {deleteBatch?.length ?? 0} messages?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  They will be removed for everyone in this chat.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel onPress={() => setDeleteBatch(null)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive"
+                  onPress={() => {
+                    if (deleteBatch) {
+                      for (const message of deleteBatch) deleteMessage(message)
+                    }
+                    setDeleteBatch(null)
                   }}
                 >
                   Delete

@@ -131,18 +131,18 @@ export function MessageActions({
                 onPress={onEdit}
               />
             ) : null}
-            {canDelete ? (
-              <Action
-                icon={<Trash2 size={18} color={colors.destructive} />}
-                label="Delete"
-                onPress={onDelete}
-              />
-            ) : null}
           </View>
         ) : null}
       </View>
 
       <View className="flex-row items-center gap-1">
+        {canDelete ? (
+          <Action
+            icon={<Trash2 size={18} color={colors.destructive} />}
+            label="Delete"
+            onPress={onDelete}
+          />
+        ) : null}
         <Action
           icon={<Forward size={18} color={colors.foreground} />}
           label="Forward"

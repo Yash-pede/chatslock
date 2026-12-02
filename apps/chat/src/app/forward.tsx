@@ -30,23 +30,6 @@ const MAX_FORWARD_CHATS = 5
 const newClientId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 
 /**
- * Rebuilds the publish payload from a cached row. Tombstones and rows whose
- * content was never persisted are skipped so the server schema (strict) never
- * rejects the forwarded message.
- */
-function toSendData(row: CachedMessage): SendMessageData | null {
-  const body = row.body && row.body.length > 0 ? row.body : null
-
-  if (row.type === "TEXT") {
-    if (!body) return null
-    return { type: "TEXT", body, clientId: newClientId(), isForwarded: true }
-  }
-
-  if (!row.attachment) return null
-  return { type: row.type, attachment: row.attachment, clientId: newClientId(), isForwarded: true }
-}
-
-/**
  * Forward picker: lists the signed-in user's cached conversations with a
  * selectable circle on the right, plus a local search over peer name/username.
  * The selected message ids arrive as a JSON `ids` param from the conversation.
@@ -146,6 +129,35 @@ export default function ForwardScreen() {
       return
     }
 
+    /**
+     * Rebuilds the publish payload from a cached row. Tombstones and rows whose
+     * content was never persisted are skipped so the server schema (strict) never
+     * rejects the forwarded message. A message keeps `isForwarded = false` only
+     * when it is re-sent to the conversation it came from.
+     */
+    function toSendData(row: CachedMessage, targetConversationId: string): SendMessageData | null {
+      const body = row.body && row.body.length > 0 ? row.body : null
+      const isForwarded = params.conversationId !== targetConversationId
+
+      if (row.type === "TEXT") {
+        if (!body) return null
+        return {
+          type: "TEXT",
+          body,
+          clientId: newClientId(),
+          isForwarded,
+        }
+      }
+
+      if (!row.attachment) return null
+      return {
+        type: row.type,
+        attachment: row.attachment,
+        clientId: newClientId(),
+        isForwarded,
+      }
+    }
+
     // Leave the picker immediately; the send continues in the background so
     // the user is not blocked on N publishes.
     forwardingRef.current = true
@@ -163,7 +175,7 @@ export default function ForwardScreen() {
       for (const conversationId of targets) {
         const channel = conversationChannel(conversationId)
         for (const row of rows) {
-          const data = toSendData(row)
+          const data = toSendData(row, conversationId)
           if (!data) continue
           await publish(channel, { eventType: MESSAGE_EVENT.send, data })
           sent += 1
@@ -177,7 +189,7 @@ export default function ForwardScreen() {
     } catch {
       toast({ title: "Could not forward", variant: "destructive" })
     }
-  }, [db, messageIds, online, publish, selectedIds, toast])
+  }, [db, messageIds, online, params.conversationId, publish, selectedIds, toast])
 
   const renderItem = useCallback<ListRenderItem<ChatListItem>>(
     ({ item }) => {

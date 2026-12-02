@@ -250,6 +250,12 @@ export const deleteMessageService = async ({
     if (existing.senderId !== deleterId) {
       throw new ApiException(403, { message: "You can only delete your own messages" })
     }
+    if (Date.now() - existing.createdAt > MESSAGE_ACTION_WINDOW_MS) {
+      throw new ApiException(400, {
+        code: "DELETE_WINDOW_EXPIRED",
+        message: "Messages can only be deleted within 15 minutes of sending",
+      })
+    }
 
     const updated = await messagesDao.deleteMessage({
       conversationId: target.conversationId,
