@@ -4,17 +4,17 @@ import { BadgeCheck } from "lucide-react-native"
 import { Text, cn, useThemeColors } from "@repo/ui"
 import type { ChatListItem } from "@/components/chats/chat-list"
 import { UserAvatar } from "@/components/user-avatar"
+import { localDayKey, useDayBoundary } from "@/lib/use-day-boundary"
 
 const AVATAR_SIZE = 54
 
 /** Compact timestamp for the last message: today shows time, older shows date. */
-function formatConversationTime(ms: number): string {
+function formatConversationTime(ms: number, todayKey: string): string {
   const date = new Date(ms)
-  const now = new Date()
-  const sameDay = date.toDateString() === now.toDateString()
-  return sameDay
-    ? date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-    : date.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+  if (localDayKey(date) === todayKey) {
+    return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+  }
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" })
 }
 
 export interface ConversationRowProps {
@@ -26,6 +26,7 @@ export interface ConversationRowProps {
 
 export function ConversationRow({ item, onPress, trailing }: ConversationRowProps) {
   const colors = useThemeColors()
+  const todayKey = useDayBoundary()
   const hasUnread = item.unreadCount > 0
   const name = item.peer?.fullName ?? item.peer?.username ?? "Unknown"
   const preview = item.lastMessagePreview ?? "Get started — say hello"
@@ -80,8 +81,12 @@ export function ConversationRow({ item, onPress, trailing }: ConversationRowProp
             {preview}
           </Text>
           {item.lastMessageAt != null ? (
-            <Text variant="small" className="shrink-0 text-muted-foreground">
-              {formatConversationTime(item.lastMessageAt)}
+            <Text
+              variant="small"
+              numberOfLines={1}
+              className="min-w-[52px] shrink-0 text-right text-muted-foreground"
+            >
+              {formatConversationTime(item.lastMessageAt, todayKey)}
             </Text>
           ) : null}
           {hasUnread ? (

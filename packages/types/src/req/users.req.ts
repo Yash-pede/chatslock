@@ -79,7 +79,7 @@ export const updateSessionPushTokenSchema = baseSchema.extend({
 /** Session rows are addressed by the SHA-256 hash of their refresh token. */
 export const revokeSessionSchema = baseSchema.extend({
   params: z.strictObject({
-    id: z.string().regex(/^[a-f0-9]{64}$/, "Invalid session id"),
+    id: z.uuid(),
   }),
 })
 

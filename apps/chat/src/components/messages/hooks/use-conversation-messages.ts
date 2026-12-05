@@ -20,6 +20,7 @@ import { conversationsApi, uploadMediaToBucket } from "@/api/conversations.api"
 import { useMessagesApi } from "@/api/messages.api"
 import { useRealtime } from "@/context/RealtimeContext"
 import { playMessageFeedback } from "@/lib/message-feedback"
+import { localDayKey } from "@/lib/use-day-boundary"
 import {
   cacheMessages,
   cacheOptimisticMessage,
@@ -97,7 +98,7 @@ function isContiguousRun(ids: number[], boundary: number, direction: "before" | 
 
 /** Local-calendar day key, DST-safe (no millisecond arithmetic). */
 function dayKey(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+  return localDayKey(date)
 }
 
 /** "Today" / "Yesterday" / "Monday, 3 March" (year only when not this year). */
