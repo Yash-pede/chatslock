@@ -1,6 +1,6 @@
-import { conversationsDao, messagesDao, usersDao } from "@repo/api/dao"
-import { messagePushNotification, sendPushNotification } from "@repo/api/notifications"
-import { ApiException, assertConversationMember, AWSManager, parseOrThrow } from "@repo/api/utils"
+import { SendMessageCommand } from "@aws-sdk/client-sqs"
+import { conversationsDao, messagesDao } from "@repo/api/dao"
+import { ApiException, assertConversationMember, AWSManager } from "@repo/api/utils"
 import {
   MAX_MESSAGE_LENGTH,
   MESSAGE_ACTION_WINDOW_MS,
@@ -15,49 +15,11 @@ import type { DeleteMessageReq, EditMessageReq, SendMessageReq } from "@repo/typ
 const { logger } = AWSManager
 
 /**
- * Pushes a message notification to every registered device of a peer. This is
- * best-effort: a push failure must never fail the message action.
+ * Enqueues a push-notification job for the peer. The queue consumer checks
+ * whether the peer is viewing the conversation and resolves their devices, so
+ * a notification failure never fails this action.
  */
-const notifyPeer = async ({
-  peerId,
-  senderId,
-  message,
-}: {
-  peerId: UserId
-  senderId: UserId
-  message: Message
-}): Promise<void> => {
-  try {
-    const [sender, sessions] = await Promise.all([
-      usersDao.getUserById({ userId: senderId }).catch((error) => {
-        logger.warn("Could not load sender for notification", { error })
-        return undefined
-      }),
-      usersDao.getAuthSessions({ userId: peerId }),
-    ])
-
-    const now = Math.floor(Date.now() / 1000)
-    const tokens = sessions
-      .filter((session) => session.expiresAt > now)
-      .map((session) => session.expoPushToken)
-      .filter((token): token is string => Boolean(token))
-    if (tokens.length === 0) return
-
-    await sendPushNotification({
-      tokens,
-      ...messagePushNotification(message, sender?.username ?? "New message"),
-    })
-  } catch (error) {
-    logger.error("Push notification failed", { error, peerId, senderId })
-  }
-}
-
-/**
- * A push is only sent when the peer is not viewing this conversation. The
- * conversation channel itself is fanned out by AppSync, so there is no socket
- * registry to consult here.
- */
-const notifyPeerIfNotViewing = async ({
+const enqueuePeerNotification = async ({
   userId,
   conversationId,
   message,
@@ -65,20 +27,24 @@ const notifyPeerIfNotViewing = async ({
   userId: UserId
   conversationId: ConversationId
   message: Message
-}): Promise<boolean | undefined> => {
+}): Promise<void> => {
   try {
-    const peerId = getPeerUserId(conversationId, userId)
-    if (!peerId) return
+    const queueUrl = await AWSManager.getSecretValue("notification_sqs_url")
+    if (!queueUrl) {
+      logger.warn("Notification queue URL is not configured", { conversationId })
+      return
+    }
 
-    const peerActiveConversation = await conversationsDao.getUserActiveConversation({
-      userId: peerId,
-    })
-    if (peerActiveConversation === conversationId) return true
-
-    await notifyPeer({ peerId, senderId: userId, message })
-    return false
+    await AWSManager.sqsClient.send(
+      new SendMessageCommand({
+        QueueUrl: queueUrl,
+        MessageBody: JSON.stringify({ userId, conversationId, message }),
+        MessageGroupId: conversationId,
+        MessageDeduplicationId: message.messageId,
+      }),
+    )
   } catch (error) {
-    logger.warn("Peer notification skipped", { error, conversationId })
+    logger.warn("Peer notification enqueue skipped", { error, conversationId })
   }
 }
 
@@ -122,7 +88,7 @@ export const sendMessageService = async ({
       isForwarded: isForwarded ?? false,
     })
 
-    const isPeerViewingCurrentConversation = await notifyPeerIfNotViewing({
+    await enqueuePeerNotification({
       userId: senderId,
       conversationId,
       message: created,
@@ -137,7 +103,7 @@ export const sendMessageService = async ({
     await conversationsDao.updateUserConversationLastMessage({
       senderId,
       conversationId,
-      increaseUnread: !isPeerViewingCurrentConversation,
+      increaseUnread: true,
       ...lastMessage,
     })
 

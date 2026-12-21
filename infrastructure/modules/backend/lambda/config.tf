@@ -101,6 +101,17 @@ resource "aws_iam_role_policy" "api_lambda_policy" {
           "appsync:EventPublish"
         ],
         Resource : ["*"]
+      },
+      {
+        Sid : "SQS",
+        Effect : "Allow",
+        Action : [
+          "sqs:sendmessage",
+          "sqs:ReceiveMessage",
+          "sqs:DeleteMessage",
+          "sqs:GetQueueAttributes"
+        ],
+        Resource : ["*"]
       }
     ]
   })

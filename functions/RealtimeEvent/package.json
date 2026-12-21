@@ -13,6 +13,7 @@
   "dependencies": {
     "@aws-lambda-powertools/event-handler": "^2.36.0",
     "@aws-lambda-powertools/metrics": "^2.36.0",
+    "@aws-sdk/client-sqs": "catalog:",
     "@repo/api": "workspace:*",
     "zod": "catalog:",
     "@repo/types": "workspace:*"

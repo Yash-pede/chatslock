@@ -15,9 +15,22 @@ export function isMissingProfile(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false
   const { isAxiosError, response } = error as {
     isAxiosError?: boolean
-    response?: { status?: number }
+    response?: { status?: number; data?: unknown }
   }
-  return isAxiosError === true && response?.status === 404
+  if (isAxiosError !== true) return false
+  if (response?.status === 404) return true
+
+  const body = response?.data
+  if (!body || typeof body !== "object") return false
+  const { ok, error: apiError } = body as {
+    ok?: boolean
+    error?: { code?: string; message?: string }
+  }
+  if (ok !== false || !apiError) return false
+  return (
+    apiError.code === "NOT_FOUND" ||
+    (typeof apiError.message === "string" && /user not found/i.test(apiError.message))
+  )
 }
 
 /** Unwraps the server's `{ ok, data }` envelope when present. */

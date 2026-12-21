@@ -94,6 +94,8 @@ function ProtectedNavigator({ flow }: { flow: Flow }) {
         <Stack.Screen name="(app)" />
         <Stack.Screen name="conversation/[id]" />
         <Stack.Screen name="conversation/search" />
+        <Stack.Screen name="conversation/starred" />
+        <Stack.Screen name="forward" />
         <Stack.Screen name="sessions" />
       </Stack.Protected>
     </Stack>

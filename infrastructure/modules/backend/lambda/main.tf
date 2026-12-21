@@ -83,6 +83,23 @@ module "realtime_lambda" {
   }
 }
 
+module "notification_sqs_lambda" {
+  source = "terraform-aws-modules/lambda/aws"
+
+  function_name          = "notification_sqs"
+  description            = "Lambda For Sending notification via SQS."
+  handler                = "index.handler"
+  runtime                = "nodejs24.x"
+  create_role            = false
+  timeout                = 10
+  layers                 = [aws_lambda_layer_version.lambda_layer.arn]
+  lambda_role            = aws_iam_role.api_lambda_role.arn
+  vpc_security_group_ids = [aws_security_group.api_lambda_sg.id]
+  vpc_subnet_ids         = var.vpc_subnet_ids
+
+  source_path = "${path.root}/../functions/notificationSQS/dist/index.mjs"
+}
+
 locals {
   api_lambdas = {
     auth = {

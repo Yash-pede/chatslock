@@ -225,12 +225,33 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
         throw new Error("Your session is missing your phone number. Please sign in again.")
       }
       const agentUsername = pendingAgentId ?? undefined
-      await usersApi.onboard({
-        fullName,
-        username,
-        phone,
-        ...(agentUsername ? { agentUsername } : {}),
-      })
+      try {
+        await usersApi.onboard({
+          fullName,
+          username,
+          phone,
+          ...(agentUsername ? { agentUsername } : {}),
+        })
+      } catch (error) {
+        const status =
+          typeof error === "object" && error !== null
+            ? (error as { response?: { status?: number } }).response?.status
+            : undefined
+        // A retry after an already-saved onboarding can fail because the row
+        // exists. If `/me` now has the profile, adopt it instead of trapping
+        // the user on the onboarding screen. Validation errors (400/422) keep
+        // the original message.
+        if (status !== undefined && status >= 400 && status < 500 && status !== 409) {
+          throw error
+        }
+        const existing = await fetchProfile()
+        if (existing?.status === "ready") {
+          setPendingAgentId(null)
+          await applyProfile(existing)
+          return
+        }
+        throw error
+      }
       setPendingAgentId(null)
       const next = await applyProfile(await fetchProfile())
       // The row exists now; anything other than `ready` would strand the user.

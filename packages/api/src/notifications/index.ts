@@ -12,23 +12,22 @@ export interface PushNotificationContent {
   data?: Record<string, unknown>
 }
 
-/**
- * Sends one notification to every valid Expo token.
- *
- * Invalid tokens are dropped and delivery errors are logged instead of thrown:
- * a failed push must never fail the action that produced it.
- */
-export const sendPushNotification = async ({
+export type PushNotificationBatchItem = PushNotificationContent & { tokens: string[] }
+
+const buildPushMessages = ({
   tokens,
   title,
   body,
   imageUrl,
   data,
-}: PushNotificationContent & { tokens: string[] }): Promise<void> => {
+}: PushNotificationBatchItem): ExpoPushMessage[] => {
   const validTokens = [...new Set(tokens)].filter((token) => Expo.isExpoPushToken(token))
-  if (validTokens.length === 0) return
+  const conversationId =
+    typeof data?.conversationId === "string" && data.conversationId.length > 0
+      ? data.conversationId
+      : undefined
 
-  const messages: ExpoPushMessage[] = validTokens.map((token) => ({
+  return validTokens.map((token) => ({
     to: token,
     sound: "default",
     channelId: "default",
@@ -38,7 +37,15 @@ export const sendPushNotification = async ({
     body,
     ...(data ? { data } : {}),
     ...(imageUrl ? { richContent: { image: imageUrl } } : {}),
+    // Group stacked notifications per conversation. Do not set `tag` or
+    // `collapseId` to the conversation id, because those replace the existing
+    // notification instead of keeping every message in the thread.
+    ...(conversationId ? { threadId: conversationId } : {}),
   }))
+}
+
+const sendExpoPushMessages = async (messages: ExpoPushMessage[]): Promise<void> => {
+  if (messages.length === 0) return
 
   try {
     for (const chunk of expo.chunkPushNotifications(messages)) {
@@ -57,6 +64,27 @@ export const sendPushNotification = async ({
   } catch (error) {
     console.error("[push] failed to send notification", error)
   }
+}
+
+/**
+ * Sends a batch of notifications in as few Expo requests as possible. Expo
+ * caps each request at 100 messages, so the combined list is chunked.
+ *
+ * Invalid tokens are dropped and delivery errors are logged instead of thrown:
+ * a failed push must never fail the action that produced it.
+ */
+export const sendPushNotifications = async (
+  notifications: PushNotificationBatchItem[],
+): Promise<void> => {
+  const messages = notifications.flatMap(buildPushMessages)
+  await sendExpoPushMessages(messages)
+}
+
+/** Sends one notification to every valid Expo token. */
+export const sendPushNotification = async (
+  notification: PushNotificationBatchItem,
+): Promise<void> => {
+  await sendPushNotifications([notification])
 }
 
 export const MEDIA_BODY = MEDIA_PREVIEW_LABEL

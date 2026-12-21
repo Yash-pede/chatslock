@@ -5,6 +5,7 @@ import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-sec
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb"
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb"
 import { S3Client } from "@aws-sdk/client-s3"
+import { SQSClient } from "@aws-sdk/client-sqs"
 import Redis from "ioredis"
 
 type Secret = { id?: string; values?: Record<string, string> }
@@ -26,6 +27,7 @@ export class AWSManager {
   private static dynamo?: DynamoDBClient
   private static document?: DynamoDBDocumentClient
   private static s3?: S3Client
+  private static sqs?: SQSClient
   private static secrets?: SecretsManagerClient
   private static secretsCache?: Secret
   private static secretsInFlight?: Promise<Secret>
@@ -63,6 +65,10 @@ export class AWSManager {
 
   static get s3Client() {
     return (AWSManager.s3 ??= new S3Client())
+  }
+
+  static get sqsClient() {
+    return (AWSManager.sqs ??= new SQSClient())
   }
 
   static async cacheClient() {

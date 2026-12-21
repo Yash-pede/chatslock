@@ -55,6 +55,13 @@ module "appsync" {
   realtime_lambda_arn  = module.api_lambdas.realtime_lambda
 }
 
+module "sqs" {
+  source = "./modules/backend/sqs"
+
+  notification_sqs_lambda_arn = module.api_lambdas.notification_sqs_lambda
+}
+
+
 module "api_lambdas" {
   source = "./modules/backend/lambda"
 
@@ -133,6 +140,7 @@ resource "aws_secretsmanager_secret_version" "example" {
     cache_endpoint          = module.cache.endpoint
     cache_port              = module.cache.port
     appsync_endpoint        = module.appsync.appSyncHttpEndpoint
+    notification_sqs_url    = module.sqs.notification_sqs_queue_url
   })
 }
 

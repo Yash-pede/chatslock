@@ -38,6 +38,7 @@
     "@aws-sdk/client-dynamodb": "catalog:",
     "@aws-sdk/client-s3": "catalog:",
     "@aws-sdk/client-secrets-manager": "^3.1147.0",
+    "@aws-sdk/client-sqs": "catalog:",
     "@aws-sdk/lib-dynamodb": "^3.1152.0",
     "@aws-sdk/s3-presigned-post": "catalog:",
     "@aws-sdk/s3-request-presigner": "catalog:",

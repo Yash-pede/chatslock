@@ -6,6 +6,10 @@ output "realtime_lambda" {
   value = module.realtime_lambda.lambda_function_arn
 }
 
+output "notification_sqs_lambda" {
+  value = module.notification_sqs_lambda.lambda_function_arn
+}
+
 output "lambda_details" {
   value = local.api_lambdas
 }
