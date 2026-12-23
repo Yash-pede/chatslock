@@ -21,7 +21,7 @@ resource "aws_cloudwatch_dashboard" "main" {
           markdown = <<-EOT
             # Chatslock — ${var.name}
             Region `${var.aws_region}` · API `api.${var.domain_name}` · WS `wss.${var.domain_name}`
-            _Rows: Custom metrics · Lambda · API Gateway · AppSync · DynamoDB · ElastiCache · Overview_
+            _Rows: Custom metrics · Lambda · API Gateway · AppSync · DynamoDB · ElastiCache · SQS · Overview_
           EOT
         }
       },
@@ -618,6 +618,147 @@ resource "aws_cloudwatch_dashboard" "main" {
           stat   = "p90"
           metrics = [
             [var.metrics_namespace, "RealtimeLatencyMs", { label = "realtime p90" }]
+          ]
+        }
+      },
+
+      # ---------------------------------------------------------------------
+      # 9. AppSync Events — live connections (gauges)
+      # ---------------------------------------------------------------------
+      {
+        type       = "text"
+        x          = 0
+        y          = 75
+        width      = 24
+        height     = 1
+        properties = { markdown = "## AppSync Events — live connections" }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 76
+        width  = 12
+        height = 6
+        properties = {
+          title  = "Active connections (current sockets)"
+          region = var.aws_region
+          view   = "timeSeries"
+          stat   = "Average"
+          metrics = [
+            ["AWS/AppSync", "ActiveConnections", "ApiId", var.appsync_id, { label = "active connections" }],
+          ]
+        }
+      },
+      {
+        type   = "metric"
+        x      = 12
+        y      = 76
+        width  = 12
+        height = 6
+        properties = {
+          title  = "Active subscriptions (current)"
+          region = var.aws_region
+          view   = "timeSeries"
+          stat   = "Average"
+          metrics = [
+            ["AWS/AppSync", "ActiveSubscriptions", "ApiId", var.appsync_id, { label = "active subscriptions" }],
+          ]
+        }
+      },
+
+      # ---------------------------------------------------------------------
+      # 10. SQS notifications
+      # ---------------------------------------------------------------------
+      {
+        type       = "text"
+        x          = 0
+        y          = 82
+        width      = 24
+        height     = 1
+        properties = { markdown = "## SQS notifications — push delivery (`${var.sqs_queue_name}` / DLQ `${var.sqs_dlq_name}`)" }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 83
+        width  = 8
+        height = 6
+        properties = {
+          title   = "Enqueued / received / deleted"
+          region  = var.aws_region
+          view    = "timeSeries"
+          stacked = false
+          stat    = "Sum"
+          metrics = [
+            ["AWS/SQS", "NumberOfMessagesSent", "QueueName", var.sqs_queue_name, { label = "sent (enqueued)" }],
+            ["AWS/SQS", "NumberOfMessagesReceived", "QueueName", var.sqs_queue_name, { label = "received" }],
+            ["AWS/SQS", "NumberOfMessagesDeleted", "QueueName", var.sqs_queue_name, { label = "deleted (done)" }],
+          ]
+        }
+      },
+      {
+        type   = "metric"
+        x      = 8
+        y      = 83
+        width  = 8
+        height = 6
+        properties = {
+          title  = "Backlog & oldest age"
+          region = var.aws_region
+          view   = "timeSeries"
+          metrics = [
+            ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.sqs_queue_name, { stat = "Average", label = "visible (backlog)" }],
+            ["AWS/SQS", "ApproximateAgeOfOldestMessage", "QueueName", var.sqs_queue_name, { stat = "Maximum", label = "oldest age (s)", color = "#e6b800" }],
+          ]
+        }
+      },
+      {
+        type   = "metric"
+        x      = 16
+        y      = 83
+        width  = 8
+        height = 6
+        properties = {
+          title  = "Dead-letter (failed)"
+          region = var.aws_region
+          view   = "timeSeries"
+          stat   = "Average"
+          metrics = [
+            ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.sqs_dlq_name, { label = "dlq visible (failed)", color = "#d13212" }],
+          ]
+        }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 89
+        width  = 12
+        height = 6
+        properties = {
+          title  = "Worker — dispatched / skipped / errors"
+          region = var.aws_region
+          view   = "timeSeries"
+          stat   = "Sum"
+          metrics = [
+            [var.metrics_namespace, "NotificationsSent", "service", "chat", { label = "sent" }],
+            [var.metrics_namespace, "NotificationsSkipped", "service", "chat", { label = "skipped", color = "#e6b800" }],
+            [var.metrics_namespace, "NotificationErrors", "service", "chat", { label = "errors", color = "#d13212" }],
+          ]
+        }
+      },
+      {
+        type   = "metric"
+        x      = 12
+        y      = 89
+        width  = 12
+        height = 6
+        properties = {
+          title  = "Worker Lambda — invocations & errors"
+          region = var.aws_region
+          view   = "timeSeries"
+          metrics = [
+            ["AWS/Lambda", "Invocations", "FunctionName", "notification_sqs", { stat = "Sum", label = "invocations" }],
+            ["AWS/Lambda", "Errors", "FunctionName", "notification_sqs", { stat = "Sum", label = "errors", color = "#d13212" }],
           ]
         }
       },

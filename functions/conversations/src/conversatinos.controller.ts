@@ -70,6 +70,7 @@ export const getMediaUploadPresignedUrlController = async (c: Context) => {
   const { body }: MediaUploadPresignUrlRequest = c.get("valid")
 
   const url = await getMediaUploadPresignedUrl({
+    userId: c.get("userId"),
     contentType: body.contentType,
     fileName: body.fileName,
     conversationId: body.conversationId,

@@ -4,7 +4,7 @@ import * as Clipboard from "expo-clipboard"
 import { Link2, Share2 } from "lucide-react-native"
 import { SettingsGroup, SettingsIcon, SettingsRow, Text, useThemeColors } from "@repo/ui"
 
-/** Copy/share rows for an agent's public profile link. */
+/** Copy/share rows for a member's public profile link. */
 export function PublicLinkGroup({ link, name }: { link: string; name: string }) {
   const colors = useThemeColors()
   const [copied, setCopied] = useState(false)

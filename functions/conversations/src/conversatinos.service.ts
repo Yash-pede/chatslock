@@ -150,17 +150,23 @@ export const chatPageConversationsService = async ({
 }
 
 /**
- * Presigns a direct PUT of a media file into the media bucket.
+ * Presigns a direct PUT of a media file into the media bucket. Only members of
+ * the target conversation may presign, so a caller cannot upload into another
+ * conversation's folder even though the bucket is publicly readable.
  */
 export const getMediaUploadPresignedUrl = async ({
+  userId,
   contentType,
   fileName,
   conversationId,
 }: {
+  userId: UserId
   contentType: string
   fileName: string
   conversationId: string
 }) => {
+  assertConversationMember(conversationId, userId)
+
   const extension = mediaFileExtension(fileName)
   const resolved = normalizeMediaContentType(fileName, contentType)
   if (!extension || !resolved) {

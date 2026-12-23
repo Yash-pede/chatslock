@@ -276,11 +276,13 @@ export const userActiveConversationService = async ({
   conversationId: ConversationId
   status: ClientConversationStatus
 }): Promise<PeerUserStatus | undefined> => {
+  // Persist activity for every status; failed writes must not report success.
+  await usersDao.updateUser({ userId, lastActiveAt: Date.now() })
+
   if (status !== "CLOSED") {
-    await Promise.allSettled([
-      conversationsDao.setUserActiveConversation({ userId, conversationId }),
-      usersDao.updateUser({ userId, lastActiveAt: Date.now() }),
-    ])
+    await conversationsDao.setUserActiveConversation({ userId, conversationId }).catch((error) => {
+      console.warn("Failed to set active conversation", error)
+    })
 
     // Opening the conversation means its messages are seen.
     if (status === "OPENED") {
@@ -291,8 +293,7 @@ export const userActiveConversationService = async ({
         })
     }
 
-    // Heartbeats only refresh the cache TTL; only an actual open announces
-    // ONLINE to peers.
+    // Heartbeats refresh activity and the cache TTL without announcing ONLINE.
     if (status === "HEARTBEAT") return undefined
 
     await publishAppSyncEvent(`/user/${userId}`, {
@@ -317,14 +318,12 @@ export const userActiveConversationService = async ({
     .catch(() => undefined)
 
   if (activeConversation && activeConversation !== conversationId) {
-    await usersDao.updateUser({ userId, lastActiveAt: Date.now() }).catch(() => undefined)
     return undefined
   }
 
   await conversationsDao.deleteUserActiveConversation({ userId }).catch((error) => {
     console.warn("Failed to clear active conversation", error)
   })
-  await usersDao.updateUser({ userId, lastActiveAt: Date.now() }).catch(() => undefined)
 
   // The cache deletion makes `/profiles` report OFFLINE; this event updates
   // peers that are already viewing the conversation.

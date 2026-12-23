@@ -40,7 +40,7 @@ const enqueuePeerNotification = async ({
         QueueUrl: queueUrl,
         MessageBody: JSON.stringify({ userId, conversationId, message }),
         MessageGroupId: conversationId,
-        MessageDeduplicationId: message.messageId,
+        MessageDeduplicationId: message.uid,
       }),
     )
   } catch (error) {

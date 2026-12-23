@@ -42,3 +42,15 @@ variable "cache_name" {
   type        = string
   default     = "chat-cache"
 }
+
+variable "sqs_queue_name" {
+  description = "Name of the FIFO notification queue (AWS/SQS QueueName dimension)."
+  type        = string
+  default     = ""
+}
+
+variable "sqs_dlq_name" {
+  description = "Name of the notification dead-letter queue (failed deliveries)."
+  type        = string
+  default     = ""
+}

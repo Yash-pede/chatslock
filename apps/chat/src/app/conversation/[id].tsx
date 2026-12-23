@@ -141,6 +141,8 @@ export default function ConversationScreen() {
 
   // Leaving a reply jump returns the list to the newest message.
   const wasJumpingRef = useRef(false)
+  /** Set when the user sends; scrolls once the optimistic row actually lands. */
+  const scrollOnNextMessageRef = useRef(false)
   useEffect(() => {
     if (wasJumpingRef.current && !jumpActive) scrollToBottom(false)
     wasJumpingRef.current = jumpActive
@@ -162,6 +164,14 @@ export default function ConversationScreen() {
       return
     }
     if (previous === lastMessageId) return
+
+    // Own send: the optimistic row just landed — jump immediately.
+    if (scrollOnNextMessageRef.current) {
+      scrollOnNextMessageRef.current = false
+      scrollToBottom(false)
+      return
+    }
+
     if (!awayFromBottom) scrollToBottom(true)
   }, [lastMessageId, awayFromBottom, scrollToBottom, jumpActive])
 
@@ -730,21 +740,21 @@ export default function ConversationScreen() {
               const result = send(text, replyTarget?.uid)
               if (result !== false) {
                 setReplyTarget(null)
-                // The optimistic row is about to be cached; jump to the newest
-                // position now instead of waiting for the live query to update.
-                scrollToBottom(true)
+                // The optimistic row is cached asynchronously; scroll once it
+                // appears in the list instead of before it exists.
+                scrollOnNextMessageRef.current = true
               }
               return result
             }}
             onSendMedia={(media) => {
               sendMedia(media, replyTarget?.uid)
               setReplyTarget(null)
-              scrollToBottom(true)
+              scrollOnNextMessageRef.current = true
             }}
             onSendAudio={(audio) => {
               sendAudio(audio, replyTarget?.uid)
               setReplyTarget(null)
-              scrollToBottom(true)
+              scrollOnNextMessageRef.current = true
             }}
             onTyping={notifyTyping}
           />

@@ -1,9 +1,11 @@
+import { MetricUnit } from "@aws-lambda-powertools/metrics"
 import { conversationsDao, usersDao } from "@repo/api/dao"
 import {
   messagePushNotification,
   sendPushNotifications,
   type PushNotificationBatchItem,
 } from "@repo/api/notifications"
+import { AWSManager } from "@repo/api/utils"
 import {
   getPeerUserId,
   messageSchema,
@@ -12,6 +14,8 @@ import {
   type UserId,
 } from "@repo/types/schema"
 import type { Context, SQSEvent, SQSHandler, SQSRecord } from "aws-lambda"
+
+const { logger, metrics } = AWSManager
 
 interface NotificationJob {
   userId: UserId
@@ -31,7 +35,7 @@ const parseNotificationJob = (record: SQSRecord): NotificationJob | null => {
   try {
     body = JSON.parse(record.body)
   } catch (error) {
-    console.warn("Skipping notification with invalid JSON body", {
+    logger.warn("Skipping notification with invalid JSON body", {
       messageId: record.messageId,
       error,
     })
@@ -39,14 +43,14 @@ const parseNotificationJob = (record: SQSRecord): NotificationJob | null => {
   }
 
   if (!isObject(body)) {
-    console.warn("Skipping notification with non-object body", { messageId: record.messageId })
+    logger.warn("Skipping notification with non-object body", { messageId: record.messageId })
     return null
   }
 
   const payload = "message" in body ? body.message : body
   const parsed = messageSchema.safeParse(payload)
   if (!parsed.success) {
-    console.warn("Skipping notification with invalid message payload", {
+    logger.warn("Skipping notification with invalid message payload", {
       messageId: record.messageId,
       issues: parsed.error.issues,
     })
@@ -81,7 +85,7 @@ const buildPeerNotification = async ({
 
     const [sender, sessions] = await Promise.all([
       usersDao.getUserById({ userId }).catch((error) => {
-        console.warn("Could not load sender for notification", { error })
+        logger.warn("Could not load sender for notification", { error })
         return undefined
       }),
       usersDao.getAuthSessions({ userId: peerId }),
@@ -99,29 +103,51 @@ const buildPeerNotification = async ({
       ...messagePushNotification(message, sender?.username ?? "New message"),
     }
   } catch (error) {
-    console.warn("Peer notification skipped", { error, conversationId, userId })
+    metrics.addMetric("NotificationErrors", MetricUnit.Count, 1)
+    logger.warn("Peer notification skipped", { error, conversationId, userId })
     return null
   }
 }
 
-export const handler: SQSHandler = async (
-  event: SQSEvent,
-  _context: Context,
-): Promise<void> => {
+export const handler: SQSHandler = async (event: SQSEvent, context: Context): Promise<void> => {
+  logger.addContext(context)
+  const started = Date.now()
+  const records = event.Records.length
+  metrics.addMetric("NotificationsReceived", MetricUnit.Count, records)
+
   const jobs = event.Records.map(parseNotificationJob).filter(
     (job): job is NotificationJob => job !== null,
   )
-  if (jobs.length === 0) return
+  const invalid = records - jobs.length
+  if (invalid > 0) {
+    metrics.addMetric("NotificationsInvalid", MetricUnit.Count, invalid)
+  }
+  if (jobs.length === 0) {
+    logger.warn("Notification batch contained no valid jobs", { records, invalid })
+    AWSManager.flushMetrics()
+    return
+  }
 
   const notifications = (await Promise.all(jobs.map(buildPeerNotification))).filter(
     (item): item is PushNotificationBatchItem => item !== null,
   )
-  if (notifications.length === 0) return
+  const skipped = jobs.length - notifications.length
+  if (skipped > 0) {
+    metrics.addMetric("NotificationsSkipped", MetricUnit.Count, skipped)
+  }
 
-  // One Expo batch for the whole SQS batch (chunked to Expo's 100-message limit).
-  await sendPushNotifications(notifications)
-  console.info("Push notifications sent", {
-    records: event.Records.length,
-    notifications: notifications.length,
+  if (notifications.length > 0) {
+    // One Expo batch for the whole SQS batch (chunked to Expo's 100-message limit).
+    await sendPushNotifications(notifications)
+    metrics.addMetric("NotificationsSent", MetricUnit.Count, notifications.length)
+  }
+
+  metrics.addMetric("NotificationLatencyMs", MetricUnit.Milliseconds, Date.now() - started)
+  logger.info("Notification batch processed", {
+    records,
+    invalid,
+    skipped,
+    sent: notifications.length,
   })
+  AWSManager.flushMetrics()
 }

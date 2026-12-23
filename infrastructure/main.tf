@@ -115,11 +115,14 @@ module "dashboard" {
     users         = "users"
     conversations = "conversations"
     realtime      = "realtimeEvents"
+    notifications = "notification_sqs"
   }
   api_gateway_id = split(":", module.backend_api_gateway.api_gateway_execution_arn)[5]
   appsync_id     = module.appsync.appSyncId
   dynamodb_table = "chat"
   cache_name     = "chat-cache"
+  sqs_queue_name = module.sqs.notification_sqs_queue_name
+  sqs_dlq_name   = module.sqs.notification_sqs_dlq_name
 }
 
 resource "aws_secretsmanager_secret" "auth_lambda_env" {

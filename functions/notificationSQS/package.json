@@ -15,6 +15,7 @@
     "npm-run-all2": "^9.0.2"
   },
   "dependencies": {
+    "@aws-lambda-powertools/metrics": "^2.36.0",
     "@repo/api": "workspace:*",
     "@repo/types": "workspace:*"
   }
