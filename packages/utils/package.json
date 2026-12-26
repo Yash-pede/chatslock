@@ -24,16 +24,27 @@
     "check-types": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0"
   },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*"
+  },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
+    "@types/react": "catalog:",
     "eslint": "10.9.1",
+    "react": "catalog:",
+    "react-native": "catalog:",
     "tsup": "catalog:",
     "typescript": "^7.0.2"
   },
   "dependencies": {
+    "@react-native-community/netinfo": "12.0.1",
     "@repo/types": "workspace:*",
+    "aws-amplify": "^6.22.2",
     "axios": "^1.20.0",
+    "expo-device": "~58.0.5",
+    "expo-file-system": "~58.0.13",
     "expo-secure-store": "catalog:"
   }
 }

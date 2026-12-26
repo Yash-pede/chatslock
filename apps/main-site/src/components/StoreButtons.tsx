@@ -5,13 +5,12 @@ type StoreButtonsProps = {
 }
 
 /**
- * App Store + Play Store download badges. Uses the official artwork from Apple
- * and Google (`public/badges/`) instead of hand-drawn icons, and the store's own
- * link so the app is one tap away on the matching platform.
+ * Google Play download badge. Uses the official artwork from Google
+ * (`public/badges/google-play.png`) and the store's own link so the app is one
+ * tap away on Android.
  */
 export function StoreButtons({ agentId }: StoreButtonsProps) {
   const play = buildStoreUrl("android", agentId)
-  const appStore = buildStoreUrl("ios", agentId)
 
   return (
     <div className="store-badges">
@@ -20,17 +19,8 @@ export function StoreButtons({ agentId }: StoreButtonsProps) {
           className="store-badge store-badge--play"
           src="/badges/google-play.png"
           alt="Get it on Google Play"
-          width={148}
-          height={44}
-        />
-      </a>
-      <a href={appStore} target="_blank" rel="noreferrer" aria-label="Download on the App Store">
-        <img
-          className="store-badge store-badge--apple"
-          src="/badges/app-store.svg"
-          alt="Download on the App Store"
-          width={132}
-          height={44}
+          width={181}
+          height={70}
         />
       </a>
     </div>

@@ -32,7 +32,7 @@ import { and, eq } from "drizzle-orm"
 import { useLiveQuery } from "drizzle-orm/expo-sqlite"
 import { getPeerUserId, MESSAGE_ACTION_WINDOW_MS } from "@repo/types/schema"
 import type { PeerUserStatus } from "@repo/types/req"
-import { usersApi } from "@/api/users.api"
+import { usersApi } from "@repo/utils"
 import {
   cacheProfiles,
   profileFromRow,

@@ -5,7 +5,7 @@ import { USER_EVENT, userPublishEnvelopeSchema, type PeerUserStatus } from "@rep
 import { useRealtime } from "@/context/RealtimeContext"
 import { useLocalDb } from "@/db"
 import { updateCachedProfileStatus } from "@/db/profiles"
-import { userChannel } from "@/lib/realtime"
+import { userChannel } from "@repo/utils"
 
 export interface PeerPresence {
   /** Latest status received on the peer's user channel. */

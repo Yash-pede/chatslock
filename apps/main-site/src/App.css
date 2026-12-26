@@ -1,5 +1,5 @@
 .page {
-  width: min(1080px, 100% - 40px);
+  width: min(1120px, 100% - 48px);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -26,15 +26,22 @@
   gap: 10px;
   font-weight: 700;
   font-size: 20px;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 
-.brand__mark {
-  width: 26px;
-  height: 26px;
+.brand__logo {
+  width: 30px;
+  height: 30px;
   border-radius: 9px;
-  background: linear-gradient(135deg, var(--brand), var(--brand-strong));
   box-shadow: 0 6px 16px -6px var(--brand);
+}
+
+.brand__logo--sm {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  box-shadow: none;
 }
 
 .site-nav {
@@ -47,46 +54,66 @@
 .site-nav__cta {
   color: #fff;
   background: var(--brand);
-  padding: 9px 16px;
+  padding: 10px 20px;
   border-radius: 999px;
   font-weight: 600;
+  box-shadow: 0 10px 24px -12px var(--brand);
+  transition:
+    transform 0.15s ease,
+    filter 0.15s ease;
+}
+
+.site-nav__cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
 }
 
 /* ---------- Hero ---------- */
 
 .hero {
   flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 84px);
+  padding: clamp(40px, 7vh, 90px) 0 64px;
+}
+
+.hero__copy {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 56px 0;
+  align-items: flex-start;
 }
 
 .eyebrow {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--brand);
   background: var(--brand-soft);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 6px 14px;
+  padding: 7px 14px;
   border-radius: 999px;
-  margin-bottom: 22px;
+  margin-bottom: 26px;
 }
 
 .hero h1 {
-  font-size: clamp(34px, 6vw, 60px);
-  margin: 0 auto 20px;
-  max-width: 14ch;
+  font-size: clamp(40px, 6.2vw, 68px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  margin: 0 0 22px;
+  max-width: 13ch;
 }
 
 .lede {
-  max-width: 52ch;
-  margin: 0 auto 30px;
-  font-size: clamp(16px, 2.2vw, 19px);
+  max-width: 46ch;
+  margin: 0 0 36px;
+  font-size: clamp(16px, 2vw, 19px);
+  line-height: 1.6;
 }
 
 .hint {
@@ -95,19 +122,138 @@
   opacity: 0.7;
 }
 
+/* ---------- Phone mockup ---------- */
+
+.hero__art {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.hero__art::before {
+  content: "";
+  position: absolute;
+  width: min(420px, 90%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--brand-soft), transparent 72%);
+  filter: blur(10px);
+  z-index: -1;
+}
+
+.phone {
+  width: min(300px, 76%);
+  aspect-ratio: 9 / 19;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 44px;
+  padding: 12px;
+  box-shadow:
+    var(--shadow),
+    0 0 0 8px rgba(16, 32, 64, 0.04);
+  transform: rotate(2deg);
+}
+
+.phone__screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 34px;
+  overflow: hidden;
+}
+
+.phone__appbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink);
+}
+
+.phone__logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+.phone__appname {
+  font-size: 14px;
+  font-weight: 700;
+  flex: 1;
+}
+
+.phone__lockicon {
+  color: var(--brand);
+}
+
+.phone__chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 14px;
+}
+
+.phone__bubble {
+  max-width: 78%;
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 10px 13px;
+  border-radius: 16px;
+}
+
+.phone__bubble--in {
+  align-self: flex-start;
+  color: var(--ink);
+  background: var(--code-bg);
+  border-bottom-left-radius: 5px;
+}
+
+.phone__bubble--out {
+  align-self: flex-end;
+  color: #fff;
+  background: var(--brand);
+  border-bottom-right-radius: 5px;
+}
+
+.phone__seal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 14px 14px;
+  padding: 8px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.phone__seal svg {
+  color: var(--brand);
+}
+
 /* ---------- Store buttons ---------- */
 
 .store-badges {
   display: flex;
   gap: 14px;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
   flex-wrap: wrap;
 }
 
 .store-badges a {
   display: inline-flex;
-  border-radius: 8px;
+  border-radius: 10px;
   transition:
     transform 0.15s,
     opacity 0.15s;
@@ -115,12 +261,12 @@
 
 .store-badges a:hover {
   transform: translateY(-2px);
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .store-badge {
   display: block;
-  height: 44px;
+  height: 64px;
   width: auto;
 }
 
@@ -137,9 +283,18 @@
   font-size: 14px;
 }
 
-.site-footer span:first-child {
+.site-footer__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 700;
   color: var(--ink);
+}
+
+.site-footer__links {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
 }
 
 /* ---------- Redirect page ---------- */
@@ -208,8 +363,22 @@
   margin-bottom: 22px;
 }
 
+.redirect__stores .store-badges {
+  justify-content: center;
+}
+
 .redirect__stores .store-badge {
-  height: 40px;
+  height: 56px;
+}
+
+.redirect__soon {
+  position: relative;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--brand-soft);
+  padding: 12px 16px;
+  border-radius: 12px;
 }
 
 .redirect__actions {
@@ -276,12 +445,6 @@
 
 /* ---------- Legal / support pages ---------- */
 
-.site-footer__links {
-  display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-}
-
 .legal {
   flex: 1;
   width: min(680px, 100%);
@@ -329,4 +492,37 @@
 
 .legal .lede {
   color: var(--ink);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 860px) {
+  .hero {
+    grid-template-columns: 1fr;
+    text-align: center;
+    padding: 40px 0 56px;
+  }
+
+  .hero__copy {
+    align-items: center;
+  }
+
+  .hero h1 {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .lede {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .store-badges {
+    justify-content: center;
+  }
+
+  .hero__art {
+    order: -1;
+    margin-bottom: 8px;
+  }
 }

@@ -1,5 +1,6 @@
-import { extractErrorMessage, isNetworkError } from "@repo/utils"
-import { isMissingProfile, usersApi, type Profile } from "@/api/users.api"
+import { extractErrorMessage } from "../auth/authService"
+import { isNetworkError } from "../auth/authEvents"
+import { isMissingProfile, usersApi, type Profile } from "../api/users"
 
 /** What `GET /api/users/me` told us about the signed-in account. */
 export type ProfileState =
@@ -35,7 +36,7 @@ function responseStatus(error: unknown): number | undefined {
 
 /** Development-only breadcrumbs; never logs tokens or profile contents. */
 export function logProfile(step: string, detail?: Record<string, unknown>): void {
-  if (!__DEV__) return
+  if (typeof __DEV__ === "undefined" || !__DEV__) return
   console.log(`[profile] ${step}`, detail ?? "")
 }
 

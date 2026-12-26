@@ -2,7 +2,7 @@ import { Stack } from "expo-router"
 import { View } from "react-native"
 import { BrandMark, SafeArea, Spinner } from "@repo/ui"
 import { NoInternetScreen } from "@/components/no-internet-screen"
-import { useNetworkStatus } from "@/lib/use-network-status"
+import { useNetworkStatus } from "@repo/utils"
 
 const appIcon = require("../../../assets/files/icon-1024.png")
 

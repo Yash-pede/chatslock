@@ -12,7 +12,6 @@ module "apigateway-v2" {
   cors_configuration = {
     allow_headers = ["content-type", "x-amz-date", "authorization", "x-amz-security-token", "x-amz-user-agent"]
     allow_methods = ["*"]
-    # TODO: only allow your main application
     allow_origins = ["*"]
   }
   # Custom domain
@@ -72,7 +71,7 @@ module "apigateway-v2" {
       }
     }
 
-    "ANY /api/auth/{proxy+}" = {
+    "POST /api/auth/{proxy+}" = {
       authorization_type = "NONE"
       integration = {
         uri                    = var.lambda_details.auth.arn
@@ -81,8 +80,8 @@ module "apigateway-v2" {
       }
     }
 
-
-    "ANY /api/users/{proxy+}" = {
+    # users Lambda — GET, POST, PATCH, DELETE
+    "GET /api/users/{proxy+}" = {
       authorization_type = "JWT"
       authorizer_key     = "main"
       integration = {
@@ -92,7 +91,48 @@ module "apigateway-v2" {
       }
     }
 
-    "ANY /api/conversations/{proxy+}" = {
+    "POST /api/users/{proxy+}" = {
+      authorization_type = "JWT"
+      authorizer_key     = "main"
+      integration = {
+        uri                    = var.lambda_details.users.arn
+        payload_format_version = "2.0"
+        timeout_milliseconds   = 12000
+      }
+    }
+
+    "PATCH /api/users/{proxy+}" = {
+      authorization_type = "JWT"
+      authorizer_key     = "main"
+      integration = {
+        uri                    = var.lambda_details.users.arn
+        payload_format_version = "2.0"
+        timeout_milliseconds   = 12000
+      }
+    }
+
+    "DELETE /api/users/{proxy+}" = {
+      authorization_type = "JWT"
+      authorizer_key     = "main"
+      integration = {
+        uri                    = var.lambda_details.users.arn
+        payload_format_version = "2.0"
+        timeout_milliseconds   = 12000
+      }
+    }
+
+    # conversations Lambda — GET, POST
+    "GET /api/conversations/{proxy+}" = {
+      authorization_type = "JWT"
+      authorizer_key     = "main"
+      integration = {
+        uri                    = var.lambda_details.conversations.arn
+        payload_format_version = "2.0"
+        timeout_milliseconds   = 12000
+      }
+    }
+
+    "POST /api/conversations/{proxy+}" = {
       authorization_type = "JWT"
       authorizer_key     = "main"
       integration = {
@@ -102,6 +142,4 @@ module "apigateway-v2" {
       }
     }
   }
-
 }
-

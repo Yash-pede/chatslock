@@ -91,9 +91,9 @@ export const loginController = async (c: Context) => {
       throw error
     }
 
-    const isAgent = groups.some((group) => group.GroupName === "agent")
+    const isUser = groups.some((group) => group.GroupName === "user")
 
-    if (!isAgent) {
+    if (isUser) {
       throw new HTTPException(403, { message: "Use phone sign-in instead." })
     }
 

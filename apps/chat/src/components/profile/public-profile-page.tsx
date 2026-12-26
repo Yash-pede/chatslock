@@ -6,9 +6,12 @@ import { eq } from "drizzle-orm"
 import { useLiveQuery } from "drizzle-orm/expo-sqlite"
 import { format, formatDistanceToNow } from "date-fns"
 import { Button, SafeArea, Spinner, Text, useToast, useThemeColors } from "@repo/ui"
-import { extractErrorMessage } from "@repo/utils"
-import { conversationsApi, type ConversationSummary } from "@/api/conversations.api"
-import { usersApi } from "@/api/users.api"
+import {
+  conversationsApi,
+  extractErrorMessage,
+  usersApi,
+  type ConversationSummary,
+} from "@repo/utils"
 import type { ConversationUserProfileWithStatus } from "@repo/types/schema"
 import { cacheProfiles, profileFromRow, useLocalDb } from "@/db"
 import { profiles as profilesTable } from "@/db/schema"

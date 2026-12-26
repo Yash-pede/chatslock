@@ -1,7 +1,6 @@
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import * as Notifications from "expo-notifications"
 import { useRootNavigationState, useRouter } from "expo-router"
-import { usersApi } from "@/api/users.api"
 import {
   incrementCachedConversationUnread,
   updateCachedConversationLastMessage,
@@ -10,7 +9,7 @@ import {
 import { getExpoPushToken } from "@/lib/expo-push-token"
 import { useProfile } from "@/context/profile/ProfileContext"
 import { truncatePreview } from "@repo/types/schema"
-import { secureStorage } from "@repo/utils"
+import { secureStorage, usersApi } from "@repo/utils"
 
 interface NotificationContextValue {
   notification: Notifications.Notification | undefined

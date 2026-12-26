@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react"
 import { AppState } from "react-native"
 import { useFocusEffect } from "expo-router"
 import type { ClientConversationStatus } from "@repo/types/req"
-import { usersApi } from "@/api/users.api"
+import { usersApi } from "@repo/utils"
 import { resetCachedConversationUnread, useLocalDb } from "@/db"
 import { useRealtime } from "@/context/RealtimeContext"
 

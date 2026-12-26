@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { eq } from "drizzle-orm"
-import { conversationsApi } from "@/api/conversations.api"
+import { conversationsApi } from "@repo/utils"
 import { cacheMessages, useLocalDb } from "@/db"
 import { messages as messagesTable, type CachedMessage } from "@/db/schema"
 

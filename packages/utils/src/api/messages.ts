@@ -15,9 +15,9 @@ import {
   type SendMessageData,
   type TypingStatus,
 } from "@repo/types/req"
-import { conversationsApi, type MessagePage } from "@/api/conversations.api"
-import { useRealtime } from "@/context/RealtimeContext"
-import { conversationChannel } from "@/lib/realtime"
+import { conversationsApi, type MessagePage } from "./conversations"
+import { useRealtime } from "../realtime/RealtimeContext"
+import { conversationChannel } from "../realtime/channels"
 
 /**
  * Request types are the shared `@repo/types/req` schemas. `conversationId`

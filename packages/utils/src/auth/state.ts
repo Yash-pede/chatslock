@@ -1,14 +1,14 @@
 import {
   loginAsAgent,
   requestOtp,
-  tokenManager,
-  tokenRefreshService,
   verifyOtp as verifyOtpCode,
-  type AuthUser,
   type OtpChallenge,
   type OtpVerifyResult,
-} from "@repo/utils"
-import { sessionDeviceInfo } from "@/lib/device-info"
+} from "./authService"
+import type { AuthUser } from "./jwt"
+import { tokenManager } from "./tokenManager"
+import { tokenRefreshService } from "./tokenRefreshService"
+import { sessionDeviceInfo } from "../device-info"
 
 /**
  * Authentication only: does this device hold a session, and how do we get one.

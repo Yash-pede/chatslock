@@ -21,8 +21,7 @@ import {
   Text,
   useThemeColors,
 } from "@repo/ui"
-import { extractErrorMessage, secureStorage } from "@repo/utils"
-import { usersApi, type UserSessionSummary } from "@/api/users.api"
+import { extractErrorMessage, secureStorage, usersApi, type UserSessionSummary } from "@repo/utils"
 
 const PLATFORM_LABEL: Record<NonNullable<UserSessionSummary["platform"]>, string> = {
   ios: "iOS",

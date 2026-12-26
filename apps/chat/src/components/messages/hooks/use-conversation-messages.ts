@@ -16,8 +16,7 @@ import {
   type TypingStatus,
 } from "@repo/types/req"
 import { useToast } from "@repo/ui"
-import { conversationsApi, uploadMediaToBucket } from "@/api/conversations.api"
-import { useMessagesApi } from "@/api/messages.api"
+import { conversationsApi, uploadMediaToBucket, useMessagesApi } from "@repo/utils"
 import { useRealtime } from "@/context/RealtimeContext"
 import { playMessageFeedback } from "@/lib/message-feedback"
 import { localDayKey } from "@/lib/use-day-boundary"

@@ -5,8 +5,9 @@
     "module": "preserve",
     "moduleResolution": "bundler",
     "outDir": "dist",
+    "jsx": "react-jsx",
     "types": []
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["node_modules", "dist"]
 }

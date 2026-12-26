@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useState } from "react"
 import { View, Text, Pressable } from "react-native"
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated"
 import { cn } from "../lib/utils"
+import { Platform } from "react-native"
 
 type ToastVariant = "default" | "destructive" | "success"
 type ToastData = { id: string; title: string; description?: string; variant?: ToastVariant }
@@ -36,7 +37,10 @@ export function ToastProvider({ children }: ToastProviderProps) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <View className="absolute top-14 left-4 right-4 gap-2 z-50" pointerEvents="box-none">
+      <View
+        className={`absolute top-14 gap-2 z-50 ${Platform.OS === "web" ? "max-w-[40%] right-4" : "left-4 right-4"}`}
+        pointerEvents="box-none"
+      >
         {toasts.map((t) => (
           <ToastItem key={t.id} data={t} onDismiss={() => dismiss(t.id)} />
         ))}

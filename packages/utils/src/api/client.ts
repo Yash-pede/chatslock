@@ -1,7 +1,7 @@
 import axios, { AxiosError, AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from "axios"
-import { getApiBaseUrl } from "./config"
-import { tokenManager } from "./auth/tokenManager"
-import { tokenRefreshService } from "./auth/tokenRefreshService"
+import { getApiBaseUrl } from "../config"
+import { tokenManager } from "../auth/tokenManager"
+import { tokenRefreshService } from "../auth/tokenRefreshService"
 
 /**
  * The shared client for authenticated API calls. The base URL is resolved per

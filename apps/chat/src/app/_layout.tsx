@@ -11,7 +11,7 @@ import { SettingsProvider } from "@/context/SettingsContext"
 import { RealtimeGate, useRealtime } from "@/context/RealtimeContext"
 import { LocalDbProvider } from "@/db"
 import { UnverifiedGate } from "@/components/unverified-gate"
-import type { Flow } from "@/context/profile/profile"
+import type { Flow } from "@repo/utils"
 import "../../global.css"
 import { NotificationProvider } from "@/context/NotificationContext"
 

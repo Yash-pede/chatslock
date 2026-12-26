@@ -1,5 +1,4 @@
-import { File as ExpoFile } from "expo-file-system"
-import { apiClient } from "@/api/client"
+import { apiClient } from "./client"
 import type {
   ConversationUserProfileWithStatus,
   Message,
@@ -156,6 +155,10 @@ export async function uploadMediaToBucket(input: {
   fields: Record<string, string>
   file: { uri: string; name: string; type: string }
 }): Promise<void> {
+  // Lazily imported: expo-file-system has no Node build, so a top-level import
+  // would break SSR/static-render bundles that include this module.
+  const { File: ExpoFile } = await import("expo-file-system")
+
   const form = new FormData()
   for (const [name, value] of Object.entries(input.fields)) {
     form.append(name, value)

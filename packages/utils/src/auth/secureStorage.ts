@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store"
+import { Platform } from "react-native"
 import type { AuthUser } from "./jwt"
 
 export interface TokenPair {
@@ -11,11 +12,51 @@ const AUTH_CLIENT_KEY = "auth_client"
 const SESSION_ID_KEY = "session_id"
 const IDENTITY_KEY = "identity"
 
+interface KeyValueStorage {
+  setItem: (key: string, value: string) => Promise<void>
+  getItem: (key: string) => Promise<string | null>
+  deleteItem: (key: string) => Promise<void>
+}
+
+/**
+ * `expo-secure-store` has no web implementation, so web sessions fall back to
+ * localStorage; native keeps Keychain/Keystore. The SSR render bundle never
+ * calls these (no localStorage during static render), and every call is
+ * already fail-safe, so a missing store degrades to an unsigned-in session.
+ */
+const storage: KeyValueStorage =
+  Platform.OS === "web"
+    ? {
+        async setItem(key, value) {
+          if (typeof localStorage === "undefined") return
+          localStorage.setItem(key, value)
+        },
+        async getItem(key) {
+          if (typeof localStorage === "undefined") return null
+          return localStorage.getItem(key)
+        },
+        async deleteItem(key) {
+          if (typeof localStorage === "undefined") return
+          localStorage.removeItem(key)
+        },
+      }
+    : {
+        async setItem(key, value) {
+          await SecureStore.setItemAsync(key, value)
+        },
+        async getItem(key) {
+          return SecureStore.getItemAsync(key)
+        },
+        async deleteItem(key) {
+          await SecureStore.deleteItemAsync(key)
+        },
+      }
+
 class SecureStorageService {
   // Store refresh token securely using Keychain/Keystore
   async storeRefreshToken(token: string): Promise<boolean> {
     try {
-      await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, token)
+      await storage.setItem(REFRESH_TOKEN_KEY, token)
       return true
     } catch (error) {
       console.error("Failed to store refresh token:", error)
@@ -26,7 +67,7 @@ class SecureStorageService {
   // Retrieve refresh token from secure storage
   async getRefreshToken(): Promise<string | null> {
     try {
-      const credentials = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY)
+      const credentials = await storage.getItem(REFRESH_TOKEN_KEY)
       return credentials ?? null
     } catch (error) {
       console.error("Failed to retrieve refresh token:", error)
@@ -37,7 +78,7 @@ class SecureStorageService {
   // Remove refresh token from storage
   async removeRefreshToken(): Promise<boolean> {
     try {
-      await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY)
+      await storage.deleteItem(REFRESH_TOKEN_KEY)
       return true
     } catch (error) {
       console.error("Failed to remove refresh token:", error)
@@ -52,7 +93,7 @@ class SecureStorageService {
    */
   async storeAuthClient(client: string): Promise<void> {
     try {
-      await SecureStore.setItemAsync(AUTH_CLIENT_KEY, client)
+      await storage.setItem(AUTH_CLIENT_KEY, client)
     } catch (error) {
       console.error("Failed to store auth client:", error)
     }
@@ -60,7 +101,7 @@ class SecureStorageService {
 
   async getAuthClient(): Promise<string | null> {
     try {
-      return await SecureStore.getItemAsync(AUTH_CLIENT_KEY)
+      return await storage.getItem(AUTH_CLIENT_KEY)
     } catch (error) {
       console.error("Failed to retrieve auth client:", error)
       return null
@@ -69,7 +110,7 @@ class SecureStorageService {
 
   async removeAuthClient(): Promise<void> {
     try {
-      await SecureStore.deleteItemAsync(AUTH_CLIENT_KEY)
+      await storage.deleteItem(AUTH_CLIENT_KEY)
     } catch (error) {
       console.error("Failed to remove auth client:", error)
     }
@@ -78,7 +119,7 @@ class SecureStorageService {
   /** Public id of the auth session this device is using. */
   async storeSessionId(sessionId: string): Promise<void> {
     try {
-      await SecureStore.setItemAsync(SESSION_ID_KEY, sessionId)
+      await storage.setItem(SESSION_ID_KEY, sessionId)
     } catch (error) {
       console.error("Failed to store session id:", error)
     }
@@ -86,7 +127,7 @@ class SecureStorageService {
 
   async getSessionId(): Promise<string | null> {
     try {
-      return await SecureStore.getItemAsync(SESSION_ID_KEY)
+      return await storage.getItem(SESSION_ID_KEY)
     } catch (error) {
       console.error("Failed to retrieve session id:", error)
       return null
@@ -95,7 +136,7 @@ class SecureStorageService {
 
   async removeSessionId(): Promise<void> {
     try {
-      await SecureStore.deleteItemAsync(SESSION_ID_KEY)
+      await storage.deleteItem(SESSION_ID_KEY)
     } catch (error) {
       console.error("Failed to remove session id:", error)
     }
@@ -107,7 +148,7 @@ class SecureStorageService {
    */
   async storeIdentity(identity: AuthUser): Promise<void> {
     try {
-      await SecureStore.setItemAsync(IDENTITY_KEY, JSON.stringify(identity))
+      await storage.setItem(IDENTITY_KEY, JSON.stringify(identity))
     } catch (error) {
       console.error("Failed to store identity:", error)
     }
@@ -115,7 +156,7 @@ class SecureStorageService {
 
   async getIdentity(): Promise<AuthUser | null> {
     try {
-      const raw = await SecureStore.getItemAsync(IDENTITY_KEY)
+      const raw = await storage.getItem(IDENTITY_KEY)
       if (!raw) return null
       const parsed = JSON.parse(raw) as Partial<AuthUser>
       if (!parsed.id || typeof parsed.id !== "string") return null
@@ -136,7 +177,7 @@ class SecureStorageService {
 
   async removeIdentity(): Promise<void> {
     try {
-      await SecureStore.deleteItemAsync(IDENTITY_KEY)
+      await storage.deleteItem(IDENTITY_KEY)
     } catch (error) {
       console.error("Failed to remove identity:", error)
     }

@@ -1,4 +1,4 @@
-import { apiClient } from "@/api/client"
+import { apiClient } from "./client"
 import type { ConversationUserProfileWithStatus, getUser } from "@repo/types/schema"
 import type {
   AvatarContentType,

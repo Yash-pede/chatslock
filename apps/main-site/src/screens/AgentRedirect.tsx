@@ -55,7 +55,11 @@ export default function AgentRedirect({ agentId }: AgentRedirectProps) {
       const stillVisible = document.visibilityState === "visible"
       if (!appTookOver && stillVisible) {
         setStatus("store")
-        window.location.replace(buildStoreUrl(platform, agentId))
+        // There is no iOS listing yet — leave iPhone users on this page
+        // instead of dropping them on a dead App Store link.
+        if (platform === "android") {
+          window.location.replace(buildStoreUrl(platform, agentId))
+        }
       }
     }, OPEN_TIMEOUT_MS)
 
@@ -108,7 +112,11 @@ export default function AgentRedirect({ agentId }: AgentRedirectProps) {
         )}
 
         <div className="redirect__stores">
-          <StoreButtons agentId={agentId} />
+          {platform === "ios" ? (
+            <p className="redirect__soon">chatslock for iOS is coming soon.</p>
+          ) : (
+            <StoreButtons agentId={agentId} />
+          )}
         </div>
 
         <div className="redirect__actions">

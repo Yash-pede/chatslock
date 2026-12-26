@@ -19,7 +19,7 @@ import {
 } from "@/db/schema"
 import { useProfile } from "@/context/profile/ProfileContext"
 import { useRealtime } from "@/context/RealtimeContext"
-import { conversationChannel } from "@/lib/realtime"
+import { conversationChannel } from "@repo/utils"
 import { ConversationRow } from "@/components/chats/conversation-row"
 import type { ChatListItem } from "@/components/chats/chat-list"
 

@@ -21,7 +21,7 @@ export function LegalPage({ title, intro, children }: LegalPageProps) {
     <div className="page">
       <header className="site-header">
         <a className="brand" href="/">
-          <span className="brand__mark" aria-hidden="true" />
+          <img className="brand__logo" src="/logo.png" alt="" />
           chatslock
         </a>
         <nav className="site-nav">

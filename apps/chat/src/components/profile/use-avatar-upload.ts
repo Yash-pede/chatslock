@@ -1,8 +1,7 @@
 import { useState } from "react"
 import * as ImagePicker from "expo-image-picker"
-import { extractErrorMessage } from "@repo/utils"
+import { extractErrorMessage, usersApi } from "@repo/utils"
 import type { AvatarContentType } from "@repo/types/req"
-import { usersApi } from "@/api/users.api"
 
 const MIME_BY_EXTENSION: Record<string, AvatarContentType> = {
   jpg: "image/jpeg",
