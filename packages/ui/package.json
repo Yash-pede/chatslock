@@ -26,8 +26,10 @@
     "lucide-react-native": "^1.60.0",
     "react": "catalog:",
     "react-native": "catalog:",
+    "react-native-qrcode-svg": "^6.3.60",
     "react-native-reanimated": "catalog:",
     "react-native-safe-area-context": "catalog:",
+    "react-native-svg": "15.16.0",
     "typescript": "~6.0.3",
     "uniwind": "catalog:"
   },

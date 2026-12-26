@@ -11,3 +11,8 @@ const MAIN_SITE_URL = (
 export function userProfileUrl(username: string): string {
   return `${MAIN_SITE_URL}/u/${encodeURIComponent(username)}`
 }
+
+/** Account deletion flow hosted on the main site. */
+export function deleteAccountUrl(): string {
+  return `${MAIN_SITE_URL}/delete-account`
+}

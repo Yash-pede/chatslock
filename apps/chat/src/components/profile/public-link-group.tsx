@@ -1,19 +1,18 @@
 import { useState } from "react"
-import { Share } from "react-native"
-import * as Clipboard from "expo-clipboard"
-import { Link2, Share2 } from "lucide-react-native"
-import { SettingsGroup, SettingsIcon, SettingsRow, Text, useThemeColors } from "@repo/ui"
+import { Share, View } from "react-native"
+import { QrCode, Share2 } from "lucide-react-native"
+import {
+  QrCodeModal,
+  Separator,
+  SettingsCard,
+  SettingsLinkRow,
+  SettingsSectionLabel,
+  Text,
+} from "@repo/ui"
 
-/** Copy/share rows for a member's public profile link. */
+/** QR code + share for a member's public profile link. */
 export function PublicLinkGroup({ link, name }: { link: string; name: string }) {
-  const colors = useThemeColors()
-  const [copied, setCopied] = useState(false)
-
-  const copy = async () => {
-    await Clipboard.setStringAsync(link)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1600)
-  }
+  const [qrOpen, setQrOpen] = useState(false)
 
   const share = () =>
     void Share.share({
@@ -23,35 +22,28 @@ export function PublicLinkGroup({ link, name }: { link: string; name: string }) 
     })
 
   return (
-    <SettingsGroup
-      title="Public profile"
-      footer="Your link lets people start a conversation with you without seeing your phone number."
-    >
-      <SettingsRow
-        title="Copy link"
-        description={copied ? "Copied to clipboard" : link}
-        onPress={() => void copy()}
-        leading={
-          <SettingsIcon>
-            <Link2 size={16} color={colors.primary} />
-          </SettingsIcon>
-        }
-        trailing={
-          <Text variant="small" className={copied ? "text-primary" : "text-muted-foreground"}>
-            {copied ? "Copied" : "Copy"}
-          </Text>
-        }
-      />
-      <SettingsRow
-        title="Share link"
-        description="Send your profile to someone"
-        onPress={share}
-        leading={
-          <SettingsIcon>
-            <Share2 size={16} color={colors.primary} />
-          </SettingsIcon>
-        }
-      />
-    </SettingsGroup>
+    <View className="gap-2">
+      <SettingsSectionLabel>Public profile</SettingsSectionLabel>
+      <SettingsCard>
+        <SettingsLinkRow
+          title="Show QR code"
+          description="Scan to start a conversation"
+          icon={QrCode}
+          onPress={() => setQrOpen(true)}
+        />
+        <Separator />
+        <SettingsLinkRow
+          title="Share link"
+          description="Send your profile to someone"
+          icon={Share2}
+          onPress={share}
+        />
+      </SettingsCard>
+      <Text variant="small" className="mx-1 font-normal leading-5 text-muted-foreground">
+        Your link lets people start a conversation with you without seeing your phone number.
+      </Text>
+
+      <QrCodeModal visible={qrOpen} value={link} label={name} onClose={() => setQrOpen(false)} />
+    </View>
   )
 }

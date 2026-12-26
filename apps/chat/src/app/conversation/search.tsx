@@ -68,7 +68,7 @@ function UserResultRow({
         <Text variant="large" numberOfLines={1} className="shrink leading-6">
           {name}
         </Text>
-        <Text variant="small" numberOfLines={1} className="leading-4 text-muted-foreground">
+        <Text variant="small" numberOfLines={1} className="leading-5 text-muted-foreground">
           @{profile.username}
         </Text>
       </View>

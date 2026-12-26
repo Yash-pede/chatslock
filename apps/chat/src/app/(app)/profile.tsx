@@ -1,8 +1,15 @@
 import { useState } from "react"
-import { ScrollView } from "react-native"
+import { ScrollView, View } from "react-native"
 import { useRouter } from "expo-router"
 import { AtSign, KeyRound, LogOut, Phone, ShieldCheck, Timer, UserRound } from "lucide-react-native"
-import { SafeArea, SettingsGroup, SettingsIcon, SettingsRow, Text, useThemeColors } from "@repo/ui"
+import {
+  SafeArea,
+  Separator,
+  SettingsCard,
+  SettingsLinkRow,
+  SettingsSectionLabel,
+  Text,
+} from "@repo/ui"
 import { extractErrorMessage, usersApi } from "@repo/utils"
 import { userProfileUrl } from "@/lib/links"
 import { useAuth } from "@/context/AuthContext"
@@ -16,7 +23,6 @@ import { ErrorBanner } from "@/components/error-banner"
 import { SignOutDialog } from "@/components/sign-out-dialog"
 
 export default function ProfileScreen() {
-  const colors = useThemeColors()
   const router = useRouter()
   const { user, reload } = useProfile()
   const { signOut } = useAuth()
@@ -69,7 +75,7 @@ export default function ProfileScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Text className="px-1 text-[1.9rem] font-bold tracking-tight text-foreground">
+        <Text variant="h2" className="px-1 text-foreground">
           My Profile
         </Text>
 
@@ -89,108 +95,95 @@ export default function ProfileScreen() {
           <ErrorBanner message={avatarUpload.error} onDismiss={avatarUpload.clearError} />
         ) : null}
 
-        <SettingsGroup title="Account">
-          {editingName ? (
-            <NameEditor
-              draft={nameDraft}
-              onChange={(next) => {
-                setNameDraft(next)
-                setNameError(null)
-              }}
-              onSave={saveName}
-              onCancel={() => setEditingName(false)}
-              canSave={canSaveName}
+        <View className="gap-2">
+          <SettingsSectionLabel>Account</SettingsSectionLabel>
+          <SettingsCard>
+            {editingName ? (
+              <NameEditor
+                draft={nameDraft}
+                onChange={(next) => {
+                  setNameDraft(next)
+                  setNameError(null)
+                }}
+                onSave={saveName}
+                onCancel={() => setEditingName(false)}
+                canSave={canSaveName}
+              />
+            ) : (
+              <SettingsLinkRow
+                title="Name"
+                description={user?.fullName ?? "Add your name"}
+                icon={UserRound}
+                onPress={startEditingName}
+              />
+            )}
+            <Separator />
+            <SettingsLinkRow
+              title="Username"
+              description={handle}
+              icon={AtSign}
+              value="Locked"
+              chevron={false}
             />
-          ) : (
-            <SettingsRow
-              title="Name"
-              description={user?.fullName ?? "Add your name"}
-              onPress={startEditingName}
-              leading={
-                <SettingsIcon>
-                  <UserRound size={16} color={colors.primary} />
-                </SettingsIcon>
-              }
-            />
-          )}
-          <SettingsRow
-            title="Username"
-            description={handle}
-            value="Locked"
-            leading={
-              <SettingsIcon>
-                <AtSign size={16} color={colors.primary} />
-              </SettingsIcon>
-            }
-          />
-          {user?.phone ? (
-            <SettingsRow
-              title="Phone"
-              description={user.phone}
-              value="Private"
-              leading={
-                <SettingsIcon>
-                  <Phone size={16} color={colors.primary} />
-                </SettingsIcon>
-              }
-            />
-          ) : null}
-        </SettingsGroup>
+            {user?.phone ? (
+              <>
+                <Separator />
+                <SettingsLinkRow
+                  title="Phone"
+                  description={user.phone}
+                  icon={Phone}
+                  value="Private"
+                  chevron={false}
+                />
+              </>
+            ) : null}
+          </SettingsCard>
+        </View>
 
         {nameError ? (
-          <Text variant="small" className="text-destructive">
+          <Text variant="small" className="px-1 text-destructive">
             {nameError}
           </Text>
         ) : null}
 
         {publicLink ? <PublicLinkGroup link={publicLink} name={name} /> : null}
 
-        <SettingsGroup title="Privacy">
-          <SettingsRow
-            title="Messages auto-delete"
-            description="Chats are permanently removed after 30 days as a privacy feature."
-            leading={
-              <SettingsIcon tone="neutral">
-                <Timer size={16} color={colors.foreground} />
-              </SettingsIcon>
-            }
-            value="30 days"
-            chevron={false}
-          />
-          <SettingsRow
-            title="Active sessions"
-            description="Devices signed in to your account"
-            onPress={() => router.push("/sessions")}
-            leading={
-              <SettingsIcon tone="neutral">
-                <KeyRound size={16} color={colors.foreground} />
-              </SettingsIcon>
-            }
-          />
-          <SettingsRow
-            title="End-to-end encrypted"
-            description="Messages stay between you and the team"
-            leading={
-              <SettingsIcon tone="neutral">
-                <ShieldCheck size={16} color={colors.foreground} />
-              </SettingsIcon>
-            }
-            value="On"
-          />
-        </SettingsGroup>
+        <View className="gap-2">
+          <SettingsSectionLabel>Privacy</SettingsSectionLabel>
+          <SettingsCard>
+            <SettingsLinkRow
+              title="Messages auto-delete"
+              description="Chats are permanently deleted after 30 days."
+              icon={Timer}
+              value="30 days"
+              chevron={false}
+            />
+            <Separator />
+            <SettingsLinkRow
+              title="Active sessions"
+              description="Devices signed in to your account"
+              icon={KeyRound}
+              onPress={() => router.push("/sessions")}
+            />
+            <Separator />
+            <SettingsLinkRow
+              title="End-to-end encrypted"
+              description="Messages stay between you and your friend."
+              icon={ShieldCheck}
+              value="On"
+              chevron={false}
+            />
+          </SettingsCard>
+        </View>
 
-        <SettingsGroup>
-          <SettingsRow
+        <SettingsCard destructive>
+          <SettingsLinkRow
             title="Sign out"
+            icon={LogOut}
             destructive
             onPress={() => setSignOutOpen(true)}
-            leading={
-              <SettingsIcon tone="destructive">
-                <LogOut size={16} color={colors.destructive} />
-              </SettingsIcon>
-            }
           />
-        </SettingsGroup>
+        </SettingsCard>
 
         <Text variant="small" className="text-center font-normal text-muted-foreground">
           Chatslock — your phone number is never shown to other members.

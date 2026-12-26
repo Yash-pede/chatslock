@@ -53,6 +53,7 @@
     "react-native": "catalog:",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-get-random-values": "2.1.0",
+    "react-native-qrcode-svg": "^6.3.60",
     "react-native-reanimated": "catalog:",
     "react-native-safe-area-context": "catalog:",
     "react-native-screens": "~4.30.0",

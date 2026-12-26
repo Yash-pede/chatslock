@@ -14,9 +14,9 @@ import {
   AlertDialogTitle,
   EmptyState,
   SafeArea,
-  SettingsGroup,
-  SettingsIcon,
-  SettingsRow,
+  Separator,
+  SettingsCard,
+  SettingsLinkRow,
   Spinner,
   Text,
   useThemeColors,
@@ -154,66 +154,58 @@ export default function SessionsScreen() {
             action={{ label: "Try again", onPress: () => void load() }}
           />
         ) : (
-          <SettingsGroup footer="You can be signed in on up to 4 devices.">
-            {orderedSessions.map((session) => {
-              const isCurrent = session.id === currentSessionId
-              const isRevoking = revokingId === session.id
-              const Icon = session.platform === "web" ? Monitor : Smartphone
-              const platform = session.platform ? PLATFORM_LABEL[session.platform] : "Unknown"
+          <View className="gap-2">
+            <SettingsCard>
+              {orderedSessions.map((session, index) => {
+                const isCurrent = session.id === currentSessionId
+                const isRevoking = revokingId === session.id
+                const Icon = session.platform === "web" ? Monitor : Smartphone
+                const platform = session.platform ? PLATFORM_LABEL[session.platform] : "Unknown"
 
-              return (
-                <SettingsRow
-                  key={session.id}
-                  title={session.deviceName}
-                  onPress={isCurrent ? undefined : () => setSessionToRevoke(session)}
-                  accessibilityLabel={isCurrent ? undefined : `Log out ${session.deviceName}`}
-                >
-                  <View className="flex-1 flex-row items-center gap-3">
-                    <SettingsIcon tone="neutral">
-                      <Icon size={17} color={colors.foreground} />
-                    </SettingsIcon>
-
-                    <View className="flex-1">
-                      <View className="flex-row items-center gap-2">
-                        <Text
-                          numberOfLines={1}
-                          className="flex-1 text-base font-medium text-foreground"
-                        >
-                          {session.deviceName}
-                        </Text>
-                        {isCurrent ? (
-                          <Text variant="small" className="shrink-0 text-primary">
-                            This device
+                return (
+                  <View key={session.id}>
+                    {index > 0 ? <Separator /> : null}
+                    <SettingsLinkRow
+                      title={session.deviceName}
+                      icon={Icon}
+                      badge={isCurrent ? "This device" : undefined}
+                      description={
+                        <>
+                          <Text
+                            variant="small"
+                            numberOfLines={1}
+                            className="font-normal text-muted-foreground"
+                          >
+                            Last active{" "}
+                            {formatDistanceToNow(session.lastUsedAt, { addSuffix: true })}
                           </Text>
-                        ) : null}
-                      </View>
-
-                      <Text
-                        variant="small"
-                        numberOfLines={1}
-                        className="mt-0.5 font-normal text-muted-foreground"
-                      >
-                        Last active {formatDistanceToNow(session.lastUsedAt, { addSuffix: true })}
-                      </Text>
-                      <Text
-                        variant="small"
-                        numberOfLines={1}
-                        className="font-normal text-muted-foreground"
-                      >
-                        {platform} · Signed in {format(session.createdAt, "d MMM yyyy")}
-                      </Text>
-                    </View>
-
-                    {isCurrent ? null : isRevoking ? (
-                      <Spinner size="sm" />
-                    ) : (
-                      <LogOut size={18} color={colors.destructive} />
-                    )}
+                          <Text
+                            variant="small"
+                            numberOfLines={1}
+                            className="font-normal text-muted-foreground"
+                          >
+                            {platform} · Signed in {format(session.createdAt, "d MMM yyyy")}
+                          </Text>
+                        </>
+                      }
+                      trailing={
+                        isCurrent ? null : isRevoking ? (
+                          <Spinner size="sm" />
+                        ) : (
+                          <LogOut size={18} color={colors.destructive} />
+                        )
+                      }
+                      chevron={false}
+                      onPress={isCurrent ? undefined : () => setSessionToRevoke(session)}
+                    />
                   </View>
-                </SettingsRow>
-              )
-            })}
-          </SettingsGroup>
+                )
+              })}
+            </SettingsCard>
+            <Text variant="small" className="mx-1 font-normal leading-5 text-muted-foreground">
+              You can be signed in on up to 4 devices.
+            </Text>
+          </View>
         )}
       </ScrollView>
 

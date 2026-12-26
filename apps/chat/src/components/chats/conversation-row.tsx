@@ -62,7 +62,7 @@ export function ConversationRow({ item, onPress, trailing }: ConversationRowProp
             <Text
               variant="small"
               numberOfLines={1}
-              className="shrink font-normal leading-4 text-muted-foreground"
+              className="shrink font-normal leading-5 text-muted-foreground"
             >
               @{item.peer.username}
             </Text>

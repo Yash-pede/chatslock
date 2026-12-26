@@ -39,7 +39,7 @@ function Action({
           className="absolute top-full mt-1 w-20 items-center self-center rounded-md bg-foreground px-2 py-0.5"
           style={{ zIndex: 10 }}
         >
-          <Text variant="small" numberOfLines={1} className="leading-none text-background">
+          <Text variant="small" numberOfLines={1} className="leading-tight text-background">
             {label}
           </Text>
         </View>
